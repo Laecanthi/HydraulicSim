@@ -1,0 +1,52 @@
+cmake_minimum_required(VERSION 3.16)
+
+project(HydraulicSim)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# -----------------------------
+# FetchContent
+# -----------------------------
+include(FetchContent)
+
+# -----------------------------
+# GLFW
+# -----------------------------
+FetchContent_Declare(
+    glfw
+    GIT_REPOSITORY https://github.com/glfw/glfw.git
+    GIT_TAG 3.4
+)
+
+FetchContent_MakeAvailable(glfw)
+
+# -----------------------------
+# LGDL
+# -----------------------------
+add_subdirectory(external/LGDL)
+
+# -----------------------------
+# Executable
+# -----------------------------
+add_executable(HydraulicSim
+    src/main.cpp
+)
+
+# -----------------------------
+# Link libraries
+# -----------------------------
+target_link_libraries(HydraulicSim PRIVATE
+    LGDL
+    glfw
+    opengl32
+)
+
+# -----------------------------
+# Copy assets
+# -----------------------------
+add_custom_command(TARGET HydraulicSim POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    ${CMAKE_SOURCE_DIR}/external/LGDL/assets
+    $<TARGET_FILE_DIR:HydraulicSim>/assets
+)
