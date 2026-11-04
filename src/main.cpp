@@ -2,8 +2,24 @@
 #include <LGDL/LGDL.h>
 
 #include <iostream>
+#include <cstdio>
+#include "../include/integrators.h"
 
 using namespace LGDL;
+
+template <class Integrator, FirstOrderSystem F>
+void run(const Integrator& integ, F& system, State s, double t, double tEnd, double h) {
+    while (t < tEnd) {
+        s = integ.step(system, t, s, h);
+        t += h;
+    }
+    std::printf("t=%.3f  y=%.6f  y'=%.6f\n", t, s.first, s.second);
+}
+
+template <class Integrator, FirstOrderSystem F>
+void step(const Integrator& integ, F& system, State& s, double t, double h) {
+    s = integ.step(system, t, s, h);
+}
 
 int main()
 {
@@ -54,21 +70,32 @@ int main()
 
     LGDL::SetViewport(width, height);
 
-    Texture fontTexture = LGDL::LoadTexture("fonts/Roboto/Roboto Bitmap.png");
-    Font font = LGDL::CreateFont("fonts/Roboto/Roboto Bitmap.json", fontTexture);
+    Texture robotoTexture = LGDL::LoadTexture("fonts/Roboto/Roboto Bitmap.png");
+    Font roboto = LGDL::CreateFont("fonts/Roboto/Roboto Bitmap.json", robotoTexture);
 
-    renderer.renderTargets[5].instanceBatch.texture = fontTexture;
-    renderer.renderTargets[15].instanceBatch.texture = fontTexture;
+    renderer.renderTargets[5].instanceBatch.texture = robotoTexture;
+    renderer.renderTargets[15].instanceBatch.texture = robotoTexture;
 
-    Transform circleTransform{};
-    circleTransform.position = {0.0f, 0.0f};
-    circleTransform.scale = {1.0f, 1.0f};
-    circleTransform.rotation = 0.0f;
+    // spring: y'' = -k*y, with k = 1. Exact solution from (1, 0) is cos(t).
+    double k = 1.0;
+    SecondOrder sys{[&](double, double y, double) { return -k * y; }};
 
+    State stateEuler{1.0, 0.0};
+    State stateRK4{1.0, 0.0};
 
+    double time = 0;
+    double simTime = 0;
+    double h = 0.01;
+
+    double deltaTime = 0;
+    double lastFrame = 0;
 
     while (!glfwWindowShouldClose(window))
     {
+        double currentFrame = glfwGetTime();
+        deltaTime = currentFrame - lastFrame;
+        lastFrame = currentFrame;
+
         glfwPollEvents();
 
         glfwGetFramebufferSize(window, &width, &height);
@@ -76,14 +103,33 @@ int main()
         screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
         LGDL::SetViewport(width, height);
 
+        time += deltaTime;
+
+        int steps = 0;
+        while(simTime < time && steps < 100)
+        {
+            step(Euler{}, sys, stateEuler, simTime, h);
+            step(RK4{}, sys, stateRK4, simTime, h);
+            simTime += h;
+            steps++;
+        }
+
         renderer.BeginFrame(camera, screen);
 
         renderer.SetState(0, 0);
 
-        renderer.DrawCircle(48, circleTransform, {1.0f, 0.5f, 0.2f, 1.0f});
+        renderer.DrawCircle(16, {{static_cast<float>(stateEuler.first), 0.5}, {0.05, 0.05}, 0}, {1.0f, 0, 0, 1.0f});
+        renderer.DrawCircle(16, {{static_cast<float>(cos(simTime)), 0}, {0.05, 0.05}, 0}, {0, 1.0f, 0, 1.0f});
+        renderer.DrawCircle(16, {{static_cast<float>(stateRK4.first), -0.5}, {0.05, 0.05}, 0}, {0, 0, 1.0f, 1.0f});
+
+        renderer.DrawVector({static_cast<float>(stateEuler.first), 0.5}, {static_cast<float>(stateEuler.second), 0}, 0.015f, {1, 1, 1, 1});
+        renderer.DrawVector({static_cast<float>(cos(simTime)), 0}, {static_cast<float>(-sin(simTime)), 0}, 0.015f, {1, 1, 1, 1});
+        renderer.DrawVector({static_cast<float>(stateRK4.first), -0.5}, {static_cast<float>(stateRK4.second), 0}, 0.015f, {1, 1, 1, 1});
 
         renderer.SetState(5, 0);
-        renderer.Write("Hello", {0.0f, 0.0f}, 1.0f, font, {1.0f, 1.0f, 1.0f, 1.0f});
+        renderer.Write("Euler", {static_cast<float>(stateEuler.first) + 0.05f, 0.55f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
+        renderer.Write("Solved", {static_cast<float>(cos(simTime)) + 0.05f, 0.05f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
+        renderer.Write("RK4", {static_cast<float>(stateRK4.first) + 0.05f, -0.45f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
 
         renderer.Flush();
 

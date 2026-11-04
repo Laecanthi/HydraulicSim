@@ -30,6 +30,9 @@ add_subdirectory(external/LGDL)
 # Executable
 # -----------------------------
 add_executable(HydraulicSim
+    include/types.h
+    include/system.h
+    include/integrators.h
     src/main.cpp
 )
 
