@@ -36,6 +36,7 @@ add_executable(HydraulicSim
     src/data.cpp
     src/main.cpp
     include/data.h
+    include/events.h
 )
 
 # -----------------------------

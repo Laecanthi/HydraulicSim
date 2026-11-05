@@ -9,8 +9,15 @@
 #include <format>
 #include "../include/integrators.h"
 #include "../include/data.h"
+#include "../include/events.h"
 
 using namespace LGDL;
+
+IndEvent exampleEvent{"Example Event", 5, [](State& s) {
+    s.second += 1;
+}};
+
+std::ofstream report;
 
 template <class Integrator, FirstOrderSystem F>
 void run(const Integrator& integ, F& system, State s, double t, double tEnd, double h) {
@@ -23,7 +30,22 @@ void run(const Integrator& integ, F& system, State s, double t, double tEnd, dou
 
 template <class Integrator, FirstOrderSystem F>
 void step(const Integrator& integ, F& system, State& s, double t, double h) {
-    s = integ.step(system, t, s, h);
+    if(exampleEvent.value >= t && exampleEvent.value < t + h)
+    {
+        double partial = exampleEvent.value - t;
+        s = integ.step(system, t, s, partial);
+        exampleEvent.effect(s);
+        s = integ.step(system, exampleEvent.value, s, h - partial);
+        AddReportEntry(report, exampleEvent.title, exampleEvent.value);
+        std::printf("Event occured at: %.3d", exampleEvent.value);
+    }else{
+        s = integ.step(system, t, s, h);
+    }
+}
+
+template <class Integrator, FirstOrderSystem F>
+State partialStep(const Integrator& integ, F& system, State& s, double t, double h) {
+    return integ.step(system, t, s, h);
 }
 
 int main()
@@ -84,9 +106,16 @@ int main()
     // exporting setup
 
     std::ofstream log;
-    CreateLog("Simulation", log);
-    log << "time,euler,exact,rk4\n";
-    log.flush();
+    std::string lTitle = "Simulation";
+    int lCopy = CreateLog(lTitle, log);
+    if(lCopy != -1) lTitle += " (" + std::to_string(lCopy) + ")";
+    InitializeLog(lTitle, log, {"time", "euler", "exact", "rk4"});
+
+    std::string rTitle = lTitle + "-comp";
+    int rCopy = CreateReport(rTitle, report, true);
+
+    if(rCopy != -1) rTitle += " (" + std::to_string(rCopy) + ")";
+
 
     // spring: y'' = -k*y, with k = 1. Exact solution from (1, 0) is cos(t).
     double k = 1.0;
@@ -104,6 +133,8 @@ int main()
 
     double printFreq = 1;
     double printTimer = 0;
+
+    AddReportEntry(report, "h", h);
 
     while (!glfwWindowShouldClose(window))
     {
@@ -164,15 +195,15 @@ int main()
         glfwSwapBuffers(window);
     }
 
-    CreateReport("Report", std::format(
-                "End Time: {}\n"
-                "Euler: {}\n"
-                "Real: {}\n"
-                "RK4: {}",
-                simTime, stateEuler.first, cos(simTime), stateRK4.first));
+    AddReportEntry(report, "End Time", simTime);
+    AddReportEntry(report, "Euler", stateEuler.first);
+    AddReportEntry(report, "Real", cos(simTime));
+    AddReportEntry(report, "RK4", stateRK4.first);
+    AddReportEntry(report, "Error", pow(cos(simTime) - stateRK4.first, 2));
 
-    float end = GetReportValue<float>("data/Report (6).txt", "End Time");
-    std::printf("Sim ended at %.2f", end);
+    report.close();
+    PromoteTMP(rTitle);
+
 
     glfwDestroyWindow(window);
     glfwTerminate();

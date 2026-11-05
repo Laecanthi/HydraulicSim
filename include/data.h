@@ -6,10 +6,19 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <format>
 
 // WRITE
-void CreateLog(const std::string& title, std::ofstream& log);
-void CreateReport(const std::string& title, const std::string& content);
+int CreateLog(const std::string& title, std::ofstream& log);
+int CreateReport(const std::string& title, const std::string& content);
+int CreateReport(const std::string& title, std::ofstream& report, bool tmp = false);
+void InitializeLog(const std::string& title, std::ofstream& log, const std::vector<std::string>& headers);
+template <typename T>
+void AddReportEntry(std::ofstream& report, const std::string& key, const T& value)
+{
+    report << std::format("{}: {}\n", key, value);
+    report.flush();
+};
 
 // READ
 std::unordered_map<std::string, std::vector<double>> ReadCSV(const std::string& path);
@@ -52,4 +61,7 @@ T GetReportValue(const std::string& path, const std::string& key)
     }
 
     throw std::runtime_error("Key not found: " + key);
-}
+};
+
+// FILE
+void PromoteTMP(const std::string& title);

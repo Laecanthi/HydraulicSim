@@ -1,6 +1,12 @@
 #pragma once
 
 struct Pair { double first; double second; };
+enum Direction
+{
+    Positive, // going from negative to positive
+    Negative, // going from positive to negative
+    Both      // going in either direction
+};
 
 using State      = Pair;   // (y, y')
 using Derivative = Pair;   // (y', y'')
