@@ -3,7 +3,12 @@
 
 #include <iostream>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <format>
 #include "../include/integrators.h"
+#include "../include/data.h"
 
 using namespace LGDL;
 
@@ -76,6 +81,13 @@ int main()
     renderer.renderTargets[5].instanceBatch.texture = robotoTexture;
     renderer.renderTargets[15].instanceBatch.texture = robotoTexture;
 
+    // exporting setup
+
+    std::ofstream log;
+    CreateLog("Simulation", log);
+    log << "time,euler,exact,rk4\n";
+    log.flush();
+
     // spring: y'' = -k*y, with k = 1. Exact solution from (1, 0) is cos(t).
     double k = 1.0;
     SecondOrder sys{[&](double, double y, double) { return -k * y; }};
@@ -89,6 +101,9 @@ int main()
 
     double deltaTime = 0;
     double lastFrame = 0;
+
+    double printFreq = 1;
+    double printTimer = 0;
 
     while (!glfwWindowShouldClose(window))
     {
@@ -104,6 +119,7 @@ int main()
         LGDL::SetViewport(width, height);
 
         time += deltaTime;
+        printTimer += deltaTime;
 
         int steps = 0;
         while(simTime < time && steps < 100)
@@ -112,6 +128,11 @@ int main()
             step(RK4{}, sys, stateRK4, simTime, h);
             simTime += h;
             steps++;
+
+            log << simTime << ","
+                << stateEuler.first << ","
+                << cos(simTime) << ","
+                << stateRK4.first << "\n";
         }
 
         renderer.BeginFrame(camera, screen);
@@ -131,10 +152,27 @@ int main()
         renderer.Write("Solved", {static_cast<float>(cos(simTime)) + 0.05f, 0.05f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
         renderer.Write("RK4", {static_cast<float>(stateRK4.first) + 0.05f, -0.45f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
 
+
+        if(printTimer >= printFreq)
+        {
+            std::printf("RK4 Acc: %.6f \n", stateRK4.first / cos(simTime) * 100);
+            printTimer = 0;
+        }
+
         renderer.Flush();
 
         glfwSwapBuffers(window);
     }
+
+    CreateReport("Report", std::format(
+                "End Time: {}\n"
+                "Euler: {}\n"
+                "Real: {}\n"
+                "RK4: {}",
+                simTime, stateEuler.first, cos(simTime), stateRK4.first));
+
+    float end = GetReportValue<float>("data/Report (6).txt", "End Time");
+    std::printf("Sim ended at %.2f", end);
 
     glfwDestroyWindow(window);
     glfwTerminate();
