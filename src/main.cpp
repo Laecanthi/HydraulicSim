@@ -1,6 +1,7 @@
 ﻿#include <GLFW/glfw3.h>
 #include <LGDL/LGDL.h>
 
+#include <algorithm>
 #include <iostream>
 #include <cstdio>
 #include <filesystem>
@@ -14,6 +15,83 @@
 using namespace LGDL;
 
 std::ofstream report;
+
+namespace {
+    double g_scrollDeltaY = 0.0;
+    bool g_isPanning = false;
+    double g_lastMouseX = 0.0;
+    double g_lastMouseY = 0.0;
+
+    void CameraScrollCallback(GLFWwindow*, double, double yOffset)
+    {
+        g_scrollDeltaY += yOffset;
+    }
+
+    void UpdateCameraInput(double dt, Camera& camera, GLFWwindow* window, const Screen& screen)
+    {
+        // Mouse wheel zoom.
+        if (g_scrollDeltaY != 0.0)
+        {
+            const float zoomFactor = std::pow(1.12f, static_cast<float>(g_scrollDeltaY));
+            camera.zoom *= zoomFactor;
+            camera.zoom = std::clamp(camera.zoom, 0.15f, 24.0f);
+            g_scrollDeltaY = 0.0;
+        }
+
+        // Keyboard pan.
+        Vec2 keyboardPan = {0.0f, 0.0f};
+        if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
+            keyboardPan.y += 1.0f;
+        if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS)
+            keyboardPan.y -= 1.0f;
+        if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
+            keyboardPan.x += 1.0f;
+        if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS)
+            keyboardPan.x -= 1.0f;
+
+        if (keyboardPan.x != 0.0f || keyboardPan.y != 0.0f)
+        {
+            const float speed = 0.75f / std::max(camera.zoom, 0.05f);
+            camera.position += keyboardPan * speed * dt;
+        }
+
+        // Mouse drag pan.
+        double mouseX = 0.0;
+        double mouseY = 0.0;
+        glfwGetCursorPos(window, &mouseX, &mouseY);
+
+        if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+        {
+            if (!g_isPanning)
+            {
+                g_lastMouseX = mouseX;
+                g_lastMouseY = mouseY;
+                g_isPanning = true;
+            }
+            else
+            {
+                const float deltaX = static_cast<float>(mouseX - g_lastMouseX);
+                const float deltaY = static_cast<float>(mouseY - g_lastMouseY);
+                const float panScaleX = 1.0f / std::max(camera.zoom / camera.aspectRatio, 0.05f);
+                const float panScaleY = 1.0f / std::max(camera.zoom, 0.05f);
+
+                camera.position.x -= deltaX * panScaleX / screen.dimensions.x * 2;
+                camera.position.y += deltaY * panScaleY / screen.dimensions.y * 2;
+
+                g_lastMouseX = mouseX;
+                g_lastMouseY = mouseY;
+            }
+        }
+        else
+        {
+            g_isPanning = false;
+        }
+
+        // Keep camera within a sane view range.
+        camera.position.x = std::clamp(camera.position.x, -50.0f, 50.0f);
+        camera.position.y = std::clamp(camera.position.y, -50.0f, 50.0f);
+    }
+}
 
 template <class Integrator, FirstOrderSystem F>
 void run(const Integrator& integ, F& system, State s, double t, double tEnd, double h) {
@@ -108,6 +186,25 @@ void Spring(Renderer& r, Vec2 start, Vec2 end, int segments, float w, float t, C
     r.DrawCircle(8, {end, {radius,radius}, 0}, c);
 }
 
+// Computes the sum of products of every combination of size K
+double sumOfKProducts(const std::vector<double>& arr, int k) {
+    int n = arr.size();
+    if (k > n || k < 0) return 0;
+
+    // dp[j] stores the sum of products of combinations of size j
+    std::vector<double> dp(k + 1, 0);
+    dp[0] = 1; // Base case: 1 way to choose 0 elements
+
+    for (double x : arr) {
+        // Traverse backwards to use the current element 'x' exactly once per combination
+        for (int j = k; j >= 1; --j) {
+            dp[j] += dp[j - 1] * x;
+        }
+    }
+
+    return dp[k];
+}
+
 int main()
 {
     if (!glfwInit())
@@ -129,6 +226,7 @@ int main()
     }
 
     glfwSwapInterval(0);
+    glfwSetScrollCallback(window, CameraScrollCallback);
 
     glfwMakeContextCurrent(window);
 
@@ -150,7 +248,7 @@ int main()
     glfwGetFramebufferSize(window, &width, &height);
 
     Camera camera{};
-    camera.position = {0.0f, 0.0f};
+    camera.position = {1.0f, 0.0f};
     camera.zoom = 1.0f;
     camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 
@@ -178,11 +276,36 @@ int main()
 
     if(rCopy != -1) rTitle += " (" + std::to_string(rCopy) + ")";
 
-    // spring: y'' = -k*y, with k = 1. Exact solution from (1, 0) is cos(t).
-    double k = 1.0;
-    SecondOrder sys{[&](double, double y, double) { return -k * y; }};
+    std::vector<double> k = {1, 2, 25};
+    std::vector<double> l = {1, 1, 0.5};
+    std::vector<double> m = {1, 2, 1};
 
-    State state{1.0, 0.0};
+    double ksize = k.size();
+
+    l.resize(ksize, 1.0);
+    m.resize(ksize, 1.0);
+
+    double keq = k[0];
+    for(int i = 1; i < k.size(); ++i)
+    {
+        keq *= k[i];
+    }
+    keq /= sumOfKProducts(k, k.size());
+
+    SecondOrder sys{[&](double, std::vector<double> y, std::vector<double> yp) {
+
+        std::vector<double> a(y.size());
+        for(int i = 0; i < y.size(); ++i)
+        {
+            a[i] = -keq * (y[i] - l[i]);
+            a[i] -= yp[i] * 0.05;
+            a[i] /= m[i];
+        }
+        return a;
+
+    }};
+
+    State state{{1.5,0.5, 0.1}, {0.0, 0.0, -1.0}};
 
     double time = 0;
     double simTime = 0;
@@ -256,16 +379,22 @@ int main()
         screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
         LGDL::SetViewport(width, height);
 
+        UpdateCameraInput(deltaTime, camera, window, screen);
+
         renderer.BeginFrame(camera, screen);
 
         renderer.SetState(0, 0);
 
-        const Vec2 pos = {static_cast<float>(state.first), 0};
-        const Vec2 vel = {static_cast<float>(state.second), 0};
-        
-        Spring(renderer, {0,0}, pos, 5, 0.025f, 0.01f, {1, 1, 1, 1});
-        renderer.DrawCircle(16, {pos, {0.05, 0.05}, 0}, {0, 0, 1.0f, 0.25f});
-        //renderer.DrawVector(pos, vel, 0.015f, {1, 1, 1, 1});
+        Vec2 prevPos = {0,0};
+
+        for(int i = 0; i < ksize; ++i)
+        {
+            Vec2 pos = prevPos + Vec2(static_cast<float>(state.first[i]), 0);
+            Spring(renderer, prevPos, pos, 5, 0.025f, 0.01f, {1, 1, 1, 1});
+            renderer.DrawCircle(16, {pos, {0.05, 0.05}, 0}, {0, 0, 1.0f, 1.0f});
+            prevPos = pos;
+            //renderer.DrawVector(pos, vel, 0.015f, {1, 1, 1, 1});
+        }
 
         renderer.SetState(5, 0);
        
@@ -279,7 +408,7 @@ int main()
         if(printTimer >= printFreq)
         {
             log << simTime << ","
-                << state.first << "\n";
+                << state.first[0] << "\n";
             
             printTimer = 0;
         }
@@ -290,7 +419,7 @@ int main()
     }
 
     AddReportEntry(report, "End Time", simTime);
-    AddReportEntry(report, "RK4", state.first);
+    AddReportEntry(report, "RK4", state.first[0]);
 
     report.close();
     PromoteTMP(rTitle);

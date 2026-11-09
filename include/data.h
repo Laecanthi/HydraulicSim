@@ -17,6 +17,7 @@ template <typename T>
 void AddReportEntry(std::ofstream& report, const std::string& key, const T& value)
 {
     report << std::format("{}: {}\n", key, value);
+    //report << key << ": " << value << "\n";
     report.flush();
 };
 
