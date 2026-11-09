@@ -13,10 +13,6 @@
 
 using namespace LGDL;
 
-IndEvent exampleEvent{"Example Event", 5, [](State& s) {
-    s.second += 1;
-}};
-
 std::ofstream report;
 
 template <class Integrator, FirstOrderSystem F>
@@ -30,16 +26,44 @@ void run(const Integrator& integ, F& system, State s, double t, double tEnd, dou
 
 template <class Integrator, FirstOrderSystem F>
 void step(const Integrator& integ, F& system, State& s, double t, double h) {
-    if(exampleEvent.value >= t && exampleEvent.value < t + h)
-    {
-        double partial = exampleEvent.value - t;
-        s = integ.step(system, t, s, partial);
-        exampleEvent.effect(s);
-        s = integ.step(system, exampleEvent.value, s, h - partial);
-        AddReportEntry(report, exampleEvent.title, exampleEvent.value);
-        std::printf("Event occured at: %.3d", exampleEvent.value);
-    }else{
-        s = integ.step(system, t, s, h);
+    s = integ.step(system, t, s, h);
+}
+
+template <class Integrator, class System>
+void stepWithIndependentEvents(
+    const Integrator& integ,
+    System& system,
+    State& s,
+    double& t,
+    double h,
+    std::vector<IndEvent>& events)
+{
+    double start = t;
+    double remaining = h;
+
+    while (!events.empty()) {
+        const auto& next = events.front();
+        const double eventTime = next.value;
+
+        if (eventTime >= t + remaining) {
+            break; // no event in the remaining interval
+        }
+
+        const double beforeEvent = eventTime - t;
+        if (beforeEvent > 0.0) {
+            s = integ.step(system, t, s, beforeEvent);
+        }
+
+        AddReportEntry(report, next.title, eventTime);
+        next.effect(s);      // apply the event
+        events.erase(events.begin()); // remove processed event
+        t = eventTime;
+        remaining -= beforeEvent;
+    }
+
+    if (remaining > 0.0) {
+        s = integ.step(system, t, s, remaining);
+        t += remaining;
     }
 }
 
@@ -67,6 +91,8 @@ int main()
         glfwTerminate();
         return 1;
     }
+
+    glfwSwapInterval(0);
 
     glfwMakeContextCurrent(window);
 
@@ -116,7 +142,6 @@ int main()
 
     if(rCopy != -1) rTitle += " (" + std::to_string(rCopy) + ")";
 
-
     // spring: y'' = -k*y, with k = 1. Exact solution from (1, 0) is cos(t).
     double k = 1.0;
     SecondOrder sys{[&](double, double y, double) { return -k * y; }};
@@ -130,9 +155,27 @@ int main()
 
     double deltaTime = 0;
     double lastFrame = 0;
+    char fpsText[32] = {0};
 
     double printFreq = 1;
     double printTimer = 0;
+
+    // events
+
+    AddEvent({"Example Event", 5, [](State& s) {
+                s.second += 1;
+            }});
+
+    AddEvent({"Example Event 2", 6, [](State& s) {
+                s.second *= 0.15;
+            }});
+
+    AddEvent({"Example Event 3", 8, [](State& s) {
+                s.first = 0;
+            }});
+    AddEvent({"Example Event 4", 8, [](State& s) {
+                s.second -= 1;
+            }});
 
     AddReportEntry(report, "h", h);
 
@@ -142,22 +185,25 @@ int main()
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
 
-        glfwPollEvents();
+        if(deltaTime > 0.25) // ~4 fps
+        {
+            deltaTime = 0.25;
+        }
 
-        glfwGetFramebufferSize(window, &width, &height);
-        camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
-        screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
-        LGDL::SetViewport(width, height);
+        if(deltaTime > 0.035) // ~28 fps
+        {
+            std::printf("Lag spike: %.2f\n", time);
+        }
 
         time += deltaTime;
         printTimer += deltaTime;
 
         int steps = 0;
-        while(simTime < time && steps < 100)
+        while(simTime < time && steps < 64)
         {
-            step(Euler{}, sys, stateEuler, simTime, h);
-            step(RK4{}, sys, stateRK4, simTime, h);
-            simTime += h;
+            //stepWithIndependentEvents(Euler{}, sys, stateEuler, simTime, h, independentEvents);
+            stepWithIndependentEvents(RK4{}, sys, stateRK4, simTime, h, independentEvents);
+            //simTime += h;
             steps++;
 
             log << simTime << ","
@@ -165,6 +211,18 @@ int main()
                 << cos(simTime) << ","
                 << stateRK4.first << "\n";
         }
+        if(steps >= 64)
+        {
+            time = simTime;
+            std::printf("Max step count reached: %.2f\n", time);
+        }
+
+        glfwPollEvents();
+
+        glfwGetFramebufferSize(window, &width, &height);
+        camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
+        screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
+        LGDL::SetViewport(width, height);
 
         renderer.BeginFrame(camera, screen);
 
@@ -183,6 +241,9 @@ int main()
         renderer.Write("Solved", {static_cast<float>(cos(simTime)) + 0.05f, 0.05f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
         renderer.Write("RK4", {static_cast<float>(stateRK4.first) + 0.05f, -0.45f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
 
+        renderer.SetState(15, 0);
+        std::snprintf(fpsText, sizeof(fpsText), "%.1f", 1.0 / deltaTime);
+        renderer.Write(fpsText, {0, 0}, 16, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
 
         if(printTimer >= printFreq)
         {

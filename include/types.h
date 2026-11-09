@@ -1,6 +1,7 @@
 #pragma once
 
-struct Pair { double first; double second; };
+template <class T>
+struct Pair { T first; T second; };
 enum Direction
 {
     Positive, // going from negative to positive
@@ -8,8 +9,8 @@ enum Direction
     Both      // going in either direction
 };
 
-using State      = Pair;   // (y, y')
-using Derivative = Pair;   // (y', y'')
+using State      = Pair<double>;   // (y, y')
+using Derivative = Pair<double>;   // (y', y'')
 
 inline Derivative operator+(Derivative a, Derivative b) { return {a.first + b.first, a.second + b.second}; }
 inline Derivative operator*(double s, Derivative d)     { return {s * d.first, s * d.second}; }
