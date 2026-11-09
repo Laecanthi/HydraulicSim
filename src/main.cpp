@@ -72,6 +72,42 @@ State partialStep(const Integrator& integ, F& system, State& s, double t, double
     return integ.step(system, t, s, h);
 }
 
+void Spring(Renderer& r, Vec2 start, Vec2 end, int segments, float w, float t, Color c)
+{
+    Vec2 diff = end - start;
+    float dist = VMag(diff);
+    Vec2 dir = diff / dist;
+    float eLength = w * 2;
+    if(dist / 4 < eLength) eLength = dist / 4;
+    Vec2 SS = start + dir * eLength;
+    Vec2 SE = end - dir * eLength;
+    float SD = dist - eLength * 2;
+    r.DrawLine(start, SS, t, c);
+    r.DrawLine(end, SE, t, c);
+    Vec2 perp = {-dir.y, dir.x};
+    segments *= 2;
+    float segment = SD / (segments + 1);
+    r.DrawLine(SS, SS + dir * segment + perp * w, t, c);
+    r.DrawLine(SE, SE - dir * segment - perp * w, t, c);
+    float joint = t * 0.6f;
+    for(int i = 1; i < segments; ++++i) // odd
+    {
+        r.DrawLine(SS + dir * segment * i + perp * w, SS + dir * segment * (i + 1) - perp * w, t, c);
+        r.DrawCircle(6, {SS + dir * segment * i + perp * w, {joint,joint}, 0}, c);
+    }
+    for(int i = 2; i < segments; ++++i) // even
+    {
+        r.DrawLine(SS + dir * segment * i - perp * w, SS + dir * segment * (i + 1) + perp * w, t, c);
+        r.DrawCircle(6, {SS + dir * segment * i - perp * w, {joint,joint}, 0}, c);
+    }
+    r.DrawCircle(6, {SS + dir * segment * segments - perp * w, {joint,joint}, 0}, c);
+    r.DrawCircle(6, {SS, {joint,joint}, 0}, c);
+    r.DrawCircle(6, {SE, {joint,joint}, 0}, c);
+    float radius = (w + t) / 2;
+    r.DrawCircle(8, {start, {radius,radius}, 0}, c);
+    r.DrawCircle(8, {end, {radius,radius}, 0}, c);
+}
+
 int main()
 {
     if (!glfwInit())
@@ -135,7 +171,7 @@ int main()
     std::string lTitle = "Simulation";
     int lCopy = CreateLog(lTitle, log);
     if(lCopy != -1) lTitle += " (" + std::to_string(lCopy) + ")";
-    InitializeLog(lTitle, log, {"time", "euler", "exact", "rk4"});
+    InitializeLog(lTitle, log, {"time", "rk4"});
 
     std::string rTitle = lTitle + "-comp";
     int rCopy = CreateReport(rTitle, report, true);
@@ -146,22 +182,22 @@ int main()
     double k = 1.0;
     SecondOrder sys{[&](double, double y, double) { return -k * y; }};
 
-    State stateEuler{1.0, 0.0};
-    State stateRK4{1.0, 0.0};
+    State state{1.0, 0.0};
 
     double time = 0;
     double simTime = 0;
     double h = 0.01;
 
     double deltaTime = 0;
-    double lastFrame = 0;
+    double lastFrame = glfwGetTime();
     char fpsText[32] = {0};
 
-    double printFreq = 1;
+    double printFreq = 0.05;
     double printTimer = 0;
 
     // events
 
+    /*
     AddEvent({"Example Event", 5, [](State& s) {
                 s.second += 1;
             }});
@@ -176,6 +212,7 @@ int main()
     AddEvent({"Example Event 4", 8, [](State& s) {
                 s.second -= 1;
             }});
+    */
 
     AddReportEntry(report, "h", h);
 
@@ -202,14 +239,9 @@ int main()
         while(simTime < time && steps < 64)
         {
             //stepWithIndependentEvents(Euler{}, sys, stateEuler, simTime, h, independentEvents);
-            stepWithIndependentEvents(RK4{}, sys, stateRK4, simTime, h, independentEvents);
+            stepWithIndependentEvents(RK4{}, sys, state, simTime, h, independentEvents);
             //simTime += h;
             steps++;
-
-            log << simTime << ","
-                << stateEuler.first << ","
-                << cos(simTime) << ","
-                << stateRK4.first << "\n";
         }
         if(steps >= 64)
         {
@@ -228,26 +260,27 @@ int main()
 
         renderer.SetState(0, 0);
 
-        renderer.DrawCircle(16, {{static_cast<float>(stateEuler.first), 0.5}, {0.05, 0.05}, 0}, {1.0f, 0, 0, 1.0f});
-        renderer.DrawCircle(16, {{static_cast<float>(cos(simTime)), 0}, {0.05, 0.05}, 0}, {0, 1.0f, 0, 1.0f});
-        renderer.DrawCircle(16, {{static_cast<float>(stateRK4.first), -0.5}, {0.05, 0.05}, 0}, {0, 0, 1.0f, 1.0f});
-
-        renderer.DrawVector({static_cast<float>(stateEuler.first), 0.5}, {static_cast<float>(stateEuler.second), 0}, 0.015f, {1, 1, 1, 1});
-        renderer.DrawVector({static_cast<float>(cos(simTime)), 0}, {static_cast<float>(-sin(simTime)), 0}, 0.015f, {1, 1, 1, 1});
-        renderer.DrawVector({static_cast<float>(stateRK4.first), -0.5}, {static_cast<float>(stateRK4.second), 0}, 0.015f, {1, 1, 1, 1});
+        const Vec2 pos = {static_cast<float>(state.first), 0};
+        const Vec2 vel = {static_cast<float>(state.second), 0};
+        
+        Spring(renderer, {0,0}, pos, 5, 0.025f, 0.01f, {1, 1, 1, 1});
+        renderer.DrawCircle(16, {pos, {0.05, 0.05}, 0}, {0, 0, 1.0f, 0.25f});
+        //renderer.DrawVector(pos, vel, 0.015f, {1, 1, 1, 1});
 
         renderer.SetState(5, 0);
-        renderer.Write("Euler", {static_cast<float>(stateEuler.first) + 0.05f, 0.55f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
-        renderer.Write("Solved", {static_cast<float>(cos(simTime)) + 0.05f, 0.05f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
-        renderer.Write("RK4", {static_cast<float>(stateRK4.first) + 0.05f, -0.45f}, 0.075f, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
+       
+        // none
 
         renderer.SetState(15, 0);
+
         std::snprintf(fpsText, sizeof(fpsText), "%.1f", 1.0 / deltaTime);
         renderer.Write(fpsText, {0, 0}, 16, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
 
         if(printTimer >= printFreq)
         {
-            std::printf("RK4 Acc: %.6f \n", stateRK4.first / cos(simTime) * 100);
+            log << simTime << ","
+                << state.first << "\n";
+            
             printTimer = 0;
         }
 
@@ -257,10 +290,7 @@ int main()
     }
 
     AddReportEntry(report, "End Time", simTime);
-    AddReportEntry(report, "Euler", stateEuler.first);
-    AddReportEntry(report, "Real", cos(simTime));
-    AddReportEntry(report, "RK4", stateRK4.first);
-    AddReportEntry(report, "Error", pow(cos(simTime) - stateRK4.first, 2));
+    AddReportEntry(report, "RK4", state.first);
 
     report.close();
     PromoteTMP(rTitle);
