@@ -11,6 +11,7 @@
 #include "../include/integrators.h"
 #include "../include/data.h"
 #include "../include/events.h"
+#include "../include/zero.h"
 
 using namespace LGDL;
 
@@ -107,6 +108,160 @@ void step(const Integrator& integ, F& system, State& s, double t, double h) {
     s = integ.step(system, t, s, h);
 }
 
+template <class Integrator, FirstOrderSystem F>
+void stepDepEvent(const Integrator& integ, F& system, State& s, double& t, double h, DepEvent& depEvent) {
+    const double startValue = depEvent.condition(s);
+    State newS = integ.step(system, t, s, h);
+    const double endValue = depEvent.condition(newS);
+
+    const auto crossedZero = [&](Direction dir) {
+        switch (dir)
+        {
+            case Direction::Positive:
+                return startValue <= 0.0 && endValue >= 0.0;
+            case Direction::Negative:
+                return startValue >= 0.0 && endValue <= 0.0;
+            case Direction::Both:
+                return (startValue == 0.0) || (endValue == 0.0) ||
+                       (startValue < 0.0 && endValue > 0.0) ||
+                       (startValue > 0.0 && endValue < 0.0);
+            default:
+                return false;
+        }
+    };
+
+    if (crossedZero(depEvent.direction))
+    {
+        Direction actualDirection = depEvent.direction;
+        if (depEvent.direction == Direction::Both)
+        {
+            if (startValue == 0.0) {
+                actualDirection = Direction::Positive;
+            }
+            else if (endValue == 0.0) {
+                actualDirection = Direction::Negative;
+            }
+            else if (startValue < 0.0 && endValue > 0.0) {
+                actualDirection = Direction::Positive;
+            }
+            else {
+                actualDirection = Direction::Negative;
+            }
+        }
+
+        const double newH = FindZero(0.0, h, actualDirection,
+            depEvent.condition,
+            [&](double x) { return integ.step(system, t, s, x); }
+        );
+
+        newS = integ.step(system, t, s, newH);
+        depEvent.effect(newS);
+        newS = integ.step(system, t + newH, newS, h - newH);
+        depEvent.sign = depEvent.condition(newS) >= 0.0;
+    }
+    else
+    {
+        depEvent.sign = endValue >= 0.0;
+    }
+
+    s = newS;
+    t += h;
+}
+
+template <class Integrator, FirstOrderSystem F>
+void stepWithDependentEvents(
+    const Integrator& integ,
+    F& system,
+    State& s,
+    double& t,
+    double h,
+    std::vector<DepEvent>& events)
+{
+    for (auto& event : events)
+    {
+        event.triggersThisStep = 0;
+    }
+
+    double remaining = h;
+    while (remaining > 0.0 && !events.empty()) {
+        std::size_t earliestIndex = events.size();
+        double earliestTime = remaining;
+
+        for (std::size_t i = 0; i < events.size(); ++i)
+        {
+            auto& evt = events[i];
+            if (evt.triggersThisStep >= evt.maxTriggersPerStep)
+            {
+                continue;
+            }
+
+            const double startValue = evt.condition(s);
+            const State endState = integ.step(system, t, s, remaining);
+            const double endValue = evt.condition(endState);
+
+            if (startValue == 0.0 || endValue == 0.0 ||
+                (startValue < 0.0 && endValue > 0.0) ||
+                (startValue > 0.0 && endValue < 0.0) ||
+                (evt.direction == Direction::Positive && startValue <= 0.0 && endValue >= 0.0) ||
+                (evt.direction == Direction::Negative && startValue >= 0.0 && endValue <= 0.0))
+            {
+                Direction actualDirection = evt.direction;
+                if (evt.direction == Direction::Both)
+                {
+                    if (startValue == 0.0) {
+                        actualDirection = Direction::Positive;
+                    }
+                    else if (endValue == 0.0) {
+                        actualDirection = Direction::Negative;
+                    }
+                    else if (startValue < 0.0 && endValue > 0.0) {
+                        actualDirection = Direction::Positive;
+                    }
+                    else {
+                        actualDirection = Direction::Negative;
+                    }
+                }
+
+                const double eventTime = FindZero(0.0, remaining, actualDirection,
+                    evt.condition,
+                    [&](double x) { return integ.step(system, t, s, x); }
+                );
+
+                if (eventTime < earliestTime)
+                {
+                    earliestTime = eventTime;
+                    earliestIndex = i;
+                }
+            }
+        }
+
+        if (earliestIndex == events.size())
+        {
+            s = integ.step(system, t, s, remaining);
+            t += remaining;
+            break;
+        }
+
+        if (earliestTime > 0.0) {
+            s = integ.step(system, t, s, earliestTime);
+            t += earliestTime;
+            remaining -= earliestTime;
+        }
+
+        auto& event = events[earliestIndex];
+        ++event.triggersThisStep;
+        event.effect(s);
+        if (event.destroyAfter) {
+            events.erase(events.begin() + static_cast<std::ptrdiff_t>(earliestIndex));
+        }
+    }
+
+    if (remaining > 0.0) {
+        s = integ.step(system, t, s, remaining);
+        t += remaining;
+    }
+}
+
 template <class Integrator, class System>
 void stepWithIndependentEvents(
     const Integrator& integ,
@@ -146,6 +301,187 @@ void stepWithIndependentEvents(
 }
 
 template <class Integrator, FirstOrderSystem F>
+void stepWithEvents(
+    const Integrator& integ,
+    F& system,
+    State& s,
+    double& t,
+    double h,
+    std::vector<IndEvent>& independent,
+    std::vector<DepEvent>& dependent,
+    std::vector<ConditionEvent>& conditions)
+{
+    for (auto& event : dependent)
+    {
+        event.triggersThisStep = 0;
+    }
+    for (auto& event : conditions)
+    {
+        event.triggersThisStep = 0;
+    }
+
+    double remaining = h;
+    while (remaining > 0.0)
+    {
+        double nextIndependent = remaining;
+        if (!independent.empty())
+        {
+            const double target = independent.front().value;
+            if (target > t && target < t + remaining)
+            {
+                nextIndependent = target - t;
+            }
+            else
+            {
+                nextIndependent = remaining;
+            }
+        }
+
+        double nextDependent = remaining;
+        std::size_t dependentIndex = dependent.size();
+        for (std::size_t i = 0; i < dependent.size(); ++i)
+        {
+            auto& evt = dependent[i];
+            if (evt.triggersThisStep >= evt.maxTriggersPerStep)
+            {
+                continue;
+            }
+
+            const double startValue = evt.condition(s);
+            const State endState = integ.step(system, t, s, remaining);
+            const double endValue = evt.condition(endState);
+
+            if (startValue == 0.0 || endValue == 0.0 ||
+                (startValue < 0.0 && endValue > 0.0) ||
+                (startValue > 0.0 && endValue < 0.0) ||
+                (evt.direction == Direction::Positive && startValue <= 0.0 && endValue >= 0.0) ||
+                (evt.direction == Direction::Negative && startValue >= 0.0 && endValue <= 0.0))
+            {
+                Direction actualDirection = evt.direction;
+                if (evt.direction == Direction::Both)
+                {
+                    if (startValue == 0.0) {
+                        actualDirection = Direction::Positive;
+                    }
+                    else if (endValue == 0.0) {
+                        actualDirection = Direction::Negative;
+                    }
+                    else if (startValue < 0.0 && endValue > 0.0) {
+                        actualDirection = Direction::Positive;
+                    }
+                    else {
+                        actualDirection = Direction::Negative;
+                    }
+                }
+
+                const double eventTime = FindZero(0.0, remaining, actualDirection,
+                    evt.condition,
+                    [&](double x) { return integ.step(system, t, s, x); }
+                );
+
+                if (eventTime < nextDependent)
+                {
+                    nextDependent = eventTime;
+                    dependentIndex = i;
+                }
+            }
+        }
+
+        double nextCondition = remaining;
+        std::size_t conditionIndex = conditions.size();
+        for (std::size_t i = 0; i < conditions.size(); ++i)
+        {
+            auto& evt = conditions[i];
+            if (evt.triggersThisStep >= evt.maxTriggersPerStep)
+            {
+                continue;
+            }
+
+            const double startValue = evt.condition(s);
+            if (startValue < 0.0)
+            {
+                nextCondition = 0.0;
+                conditionIndex = i;
+                break;
+            }
+
+            const State endState = integ.step(system, t, s, remaining);
+            const double endValue = evt.condition(endState);
+            if (endValue < 0.0)
+            {
+                const double eventTime = FindZero(0.0, remaining, Direction::Negative,
+                    evt.condition,
+                    [&](double x) { return integ.step(system, t, s, x); }
+                );
+                if (eventTime < nextCondition)
+                {
+                    nextCondition = eventTime;
+                    conditionIndex = i;
+                }
+            }
+        }
+
+        const bool independentWins = nextIndependent <= nextDependent && nextIndependent <= nextCondition;
+        const bool dependentWins = !independentWins && nextDependent <= nextCondition;
+
+        if (independentWins)
+        {
+            if (nextIndependent > 0.0)
+            {
+                s = integ.step(system, t, s, nextIndependent);
+                t += nextIndependent;
+                remaining -= nextIndependent;
+            }
+
+            if (!independent.empty() && independent.front().value == t)
+            {
+                auto next = independent.front();
+                AddReportEntry(report, next.title, t);
+                next.effect(s);
+                independent.erase(independent.begin());
+            }
+            continue;
+        }
+
+        if (dependentWins && dependentIndex != dependent.size())
+        {
+            if (nextDependent > 0.0)
+            {
+                s = integ.step(system, t, s, nextDependent);
+                t += nextDependent;
+                remaining -= nextDependent;
+            }
+
+            auto& event = dependent[dependentIndex];
+            ++event.triggersThisStep;
+            event.effect(s);
+            if(event.destroyAfter) dependent.erase(dependent.begin() + static_cast<std::ptrdiff_t>(dependentIndex));
+            continue;
+        }
+
+        if (conditionIndex != conditions.size())
+        {
+            if (nextCondition > 0.0)
+            {
+                s = integ.step(system, t, s, nextCondition);
+                t += nextCondition;
+                remaining -= nextCondition;
+            }
+
+            auto& event = conditions[conditionIndex];
+            ++event.triggersThisStep;
+            event.effect(s);
+            if(event.destroyAfter) conditions.erase(conditions.begin() + static_cast<std::ptrdiff_t>(conditionIndex));
+            continue;
+        }
+
+        s = integ.step(system, t, s, remaining);
+        t += remaining;
+        break;
+    }
+}
+
+template <class Integrator, FirstOrderSystem F>
 State partialStep(const Integrator& integ, F& system, State& s, double t, double h) {
     return integ.step(system, t, s, h);
 }
@@ -181,9 +517,18 @@ void Spring(Renderer& r, Vec2 start, Vec2 end, int segments, float w, float t, C
     r.DrawCircle(6, {SS + dir * segment * segments - perp * w, {joint,joint}, 0}, c);
     r.DrawCircle(6, {SS, {joint,joint}, 0}, c);
     r.DrawCircle(6, {SE, {joint,joint}, 0}, c);
-    float radius = (w + t) / 2;
+    float radius = t*2;
     r.DrawCircle(8, {start, {radius,radius}, 0}, c);
     r.DrawCircle(8, {end, {radius,radius}, 0}, c);
+}
+
+void Spring(Renderer& r, Vec2 start, Vec2 end, int segments, float w, float t, float l)
+{
+    float d = DistanceSquared(start, end);
+    l *= l;
+    float stress = min((d - l) * (d - l), 1);
+    Color c = {1.0f, 1.0f - stress, 1.0f - stress, 1.0f};
+    Spring(r, start, end, segments, w, t, c);
 }
 
 // Computes the sum of products of every combination of size K
@@ -276,36 +621,63 @@ int main()
 
     if(rCopy != -1) rTitle += " (" + std::to_string(rCopy) + ")";
 
-    std::vector<double> k = {1, 2, 25};
-    std::vector<double> l = {1, 1, 0.5};
-    std::vector<double> m = {1, 2, 1};
+    //std::vector<double> k = {5, 2, 1, 5};
+    std::vector<double> k = {5};
+    std::vector<double> l = {1, 2, 0.5, 1};
+    std::vector<double> m = {1, 2, 0.5, 5};
+    std::vector<float> radius;
 
-    double ksize = k.size();
+    int ksize = k.size();
 
     l.resize(ksize, 1.0);
     m.resize(ksize, 1.0);
+    radius.resize(ksize, 1.0);
 
-    double keq = k[0];
-    for(int i = 1; i < k.size(); ++i)
+    for(int i = 0; i < ksize; ++i)
     {
-        keq *= k[i];
+        radius[i] = 0.1 * sqrt(m[i]/PI);
     }
-    keq /= sumOfKProducts(k, k.size());
 
     SecondOrder sys{[&](double, std::vector<double> y, std::vector<double> yp) {
 
         std::vector<double> a(y.size());
-        for(int i = 0; i < y.size(); ++i)
+        for(int i = 0; i < y.size() / 2; ++i) // go in pairs
         {
-            a[i] = -keq * (y[i] - l[i]);
-            a[i] -= yp[i] * 0.05;
-            a[i] /= m[i];
+            Vec2 rel;
+            if(i == 0)
+            {
+                rel = Vec2(y[2*i],y[2*i+1]);
+            }else{
+                rel = Vec2(y[2*i],y[2*i+1]) - Vec2(y[2*(i-1)],y[2*(i-1)+1]);
+            }
+            double dist = VMag(rel);
+            Vec2 dir = Vec2(rel) / dist;
+            dist -= l[i];
+            double f = -k[i] * dist;
+            Vec2 acc = {0,0};
+            acc = dir * f;
+
+            if(i != 0)
+            {
+                a[2*(i-1)] -= acc.x / m[i-1];
+                a[2*(i-1)+1] -= acc.y / m[i-1];
+            }
+
+            acc.x -= yp[2*i] * 0.05;
+            acc.y -= yp[2*i+1] * 0.05;
+            acc = acc / m[i];
+
+            a[2*i] += acc.x;
+            a[2*i+1] += acc.y;
+            a[2*i+1] -= 1;
         }
         return a;
 
     }};
 
-    State state{{1.5,0.5, 0.1}, {0.0, 0.0, -1.0}};
+    //State state{{1.5,0.5, 0.1,1.0, -0.5,-0.5, -1.0,0.0}, {0.0,0.0, -1.0,0.0, 0.0,0.0, 2.0,1.0}};
+
+    State state{{1.5,0.5},{0,0}};
 
     double time = 0;
     double simTime = 0;
@@ -315,7 +687,7 @@ int main()
     double lastFrame = glfwGetTime();
     char fpsText[32] = {0};
 
-    double printFreq = 0.05;
+    double printFreq = 0.15;
     double printTimer = 0;
 
     // events
@@ -336,6 +708,30 @@ int main()
                 s.second -= 1;
             }});
     */
+
+    ConditionEvent floorEvent = {
+        "floor",
+        [&](const State& s)
+        {
+            double val = s.first[1] + 1 - radius[0];
+            return val;
+        },
+        [&](State& s)
+        {
+            s.first[1] = radius[0] - 1.0 + 1E-9;
+            s.second[0] *= 0.9995;
+            s.second[1] *= -0.65;
+
+            if(s.second[1] < 1E-9)
+            {
+                s.first[1] = radius[0] - 1.0 + 1E-9;
+                s.second[1] = 0;
+            }
+        }
+    };
+    AddConditionEvent(floorEvent);
+
+    std::vector<std::vector<Vec2>> positions;
 
     AddReportEntry(report, "h", h);
 
@@ -361,9 +757,7 @@ int main()
         int steps = 0;
         while(simTime < time && steps < 64)
         {
-            //stepWithIndependentEvents(Euler{}, sys, stateEuler, simTime, h, independentEvents);
-            stepWithIndependentEvents(RK4{}, sys, state, simTime, h, independentEvents);
-            //simTime += h;
+            stepWithEvents(RK4{}, sys, state, simTime, h, independentEvents, dependentEvents, conditionEvents);
             steps++;
         }
         if(steps >= 64)
@@ -383,15 +777,21 @@ int main()
 
         renderer.BeginFrame(camera, screen);
 
-        renderer.SetState(0, 0);
-
         Vec2 prevPos = {0,0};
 
-        for(int i = 0; i < ksize; ++i)
+        renderer.SetState(0, 10);
+
+        // ground: y = -1
+
+        renderer.DrawRect({-100, -101}, {200, 100}, {0.5f, 0.5f, 0.5f, 1.0f});
+
+        for(int i = 0; i < state.first.size() / 2; ++i)
         {
-            Vec2 pos = prevPos + Vec2(static_cast<float>(state.first[i]), 0);
-            Spring(renderer, prevPos, pos, 5, 0.025f, 0.01f, {1, 1, 1, 1});
-            renderer.DrawCircle(16, {pos, {0.05, 0.05}, 0}, {0, 0, 1.0f, 1.0f});
+            Vec2 pos = Vec2(static_cast<float>(state.first[2*i]), static_cast<float>(state.first[2*i+1]));
+            renderer.SetState(0, 5);
+            Spring(renderer, prevPos, pos, 5*l[i], 0.025f*k[i], 0.01f, l[i]);
+            renderer.SetState(0, 0);
+            renderer.DrawCircle(16, {pos, {radius[i], radius[i]}, 0}, {0, 0, 1.0f, 1.0f});
             prevPos = pos;
             //renderer.DrawVector(pos, vel, 0.015f, {1, 1, 1, 1});
         }
@@ -407,10 +807,27 @@ int main()
 
         if(printTimer >= printFreq)
         {
+            std::vector<Vec2> p;
+            for(int i = 0; i < ksize; ++i)
+            {
+                p.push_back(Vec2(state.first[2*i], state.first[2*i+1]));
+            }
+            positions.push_back(p);
+
             log << simTime << ","
                 << state.first[0] << "\n";
             
             printTimer = 0;
+        }
+
+        renderer.SetState(0, -5);
+
+        for(int i = 1; i < positions.size(); ++i)
+        {
+            for(int j = 0; j < ksize; ++j)
+            {
+                renderer.DrawLine(positions.at(i-1).at(j), positions.at(i).at(j), 0.01f, {1,1,1,0.25});
+            }
         }
 
         renderer.Flush();

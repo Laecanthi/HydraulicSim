@@ -29,14 +29,43 @@ void AddEvent(IndEvent e)
     independentEvents.insert(it, std::move(e));
 };
 
-template <typename... Args>
 struct DepEvent
 {
     std::string title;
 
-    std::function<double(Args...)> condition;
+    std::function<double(const State& s)> condition;
     std::function<void(State& s)> effect;
 
     Direction direction;
     bool sign; // true = positive (or zero), false = negative
+
+    bool destroyAfter = false;
+    int maxTriggersPerStep = 16;
+    int triggersThisStep = 0;
+};
+
+std::vector<DepEvent> dependentEvents;
+
+void AddDepEvent(DepEvent e)
+{
+    dependentEvents.push_back(std::move(e));
+};
+
+struct ConditionEvent
+{
+    std::string title;
+
+    std::function<double(const State& s)> condition;
+    std::function<void(State& s)> effect;
+
+    bool destroyAfter = false;
+    int maxTriggersPerStep = 16;
+    int triggersThisStep = 0;
+};
+
+std::vector<ConditionEvent> conditionEvents;
+
+void AddConditionEvent(ConditionEvent e)
+{
+    conditionEvents.push_back(std::move(e));
 };
