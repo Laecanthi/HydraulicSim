@@ -39,6 +39,8 @@ add_executable(HydraulicSim
     include/events.h
     include/zero.h
     include/simulation.h
+    include/math.h
+    include/physics.h
 )
 
 # -----------------------------

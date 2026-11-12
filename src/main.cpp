@@ -12,95 +12,13 @@
 #include "../include/data.h"
 #include "../include/events.h"
 #include "../include/zero.h"
+#include "../include/math.h"
+#include "../include/physics.h"
 #include "../include/simulation.h"
 
 using namespace LGDL;
 
 std::ofstream report;
-
-struct DVec2
-{
-    double x;
-    double y;
-
-    DVec2(double a, double b)
-    {
-        x = a;
-        y = b;
-    }
-
-    double mag()
-    {
-        return std::sqrt(x*x + y*y);
-    }
-
-    double sqrMag()
-    {
-        return x*x + y*y;
-    }
-
-    void Normal(double a, double b)
-    {
-        double m = mag();
-        x = a / m;
-        y = b / m;
-    }
-
-    void Normalize()
-    {
-        double m = mag();
-        x /= m;
-        y /= m;
-    }
-};
-
-DVec2 operator+(const DVec2& a, const DVec2& b)
-{
-    DVec2 r = a;
-
-    r.x += b.x;
-    r.y += b.y;
-
-    return r;
-};
-
-DVec2 operator-(const DVec2& a, const DVec2& b)
-{
-    DVec2 r = a;
-
-    r.x -= b.x;
-    r.y -= b.y;
-
-    return r;
-};
-
-DVec2 operator*(const DVec2& v, double s)
-{
-    DVec2 r = v;
-
-    r.x *= s;
-    r.y *= s;
-
-    return r;
-};
-
-DVec2& operator+=(DVec2& a, const DVec2& b)
-{
-    a.x += b.x;
-    a.y += b.y;
-
-    return a;
-};
-
-double Dot(const DVec2& a, const DVec2& b)
-{
-    return a.x*b.x + a.y*b.y;
-}
-
-DVec2 Reflect(const DVec2& v, const DVec2& n)
-{
-    return v - n*2*(Dot(v,n));
-}
 
 namespace {
     double g_scrollDeltaY = 0.0;
@@ -298,60 +216,44 @@ int main()
     //std::vector<double> k = {5, 2, 1, 5, 25};
     std::vector<double> k = {5, 2};
     std::vector<double> l = {1, 0.25, 0.5, 1, 0.25};
-    std::vector<double> m = {1, 2, 0.5, 5, 2.5};
+    //std::vector<double> m = {1, 2, 0.5, 5, 2.5};
+    std::vector<double> m = {1, 2, 0.5};
     std::vector<float> radius;
 
     int ksize = k.size();
+    int msize = m.size();
 
     l.resize(ksize, 1.0);
-    m.resize(ksize, 1.0);
-    radius.resize(ksize, 1.0);
+    //m.resize(ksize, 1.0);
+    radius.resize(msize, 1.0);
 
-    for(int i = 0; i < ksize; ++i)
+    for(int i = 0; i < msize; ++i)
     {
         radius[i] = 0.1 * sqrt(m[i]/PI);
     }
 
+    std::vector<SpringInteraction> springs;
+    AddSpring(springs, 0, DVec2{0.0, 0.0}, k[0], l[0], 0.05);
+    for (std::size_t i = 0; i + 1 < ksize; ++i)
+    {
+        AddSpring(springs, i, i + 1, k[i], l[i], 0.05);
+    }
+
     SecondOrder sys{[&](double, std::vector<double> y, std::vector<double> yp) {
+        std::vector<double> a(y.size(), 0.0);
 
-        std::vector<double> a(y.size());
-        for(int i = 0; i < y.size() / 2; ++i) // go in pairs
+        for (std::size_t i = 0; i < y.size() / 2; ++i)
         {
-            Vec2 rel;
-            if(i == 0)
-            {
-                rel = Vec2(y[2*i],y[2*i+1]);
-            }else{
-                rel = Vec2(y[2*i],y[2*i+1]) - Vec2(y[2*(i-1)],y[2*(i-1)+1]);
-            }
-            double dist = VMag(rel);
-            Vec2 dir = Vec2(rel) / dist;
-            dist -= l[i];
-            double f = -k[i] * dist;
-            Vec2 acc = {0,0};
-            acc = dir * f;
-
-            if(i != 0)
-            {
-                a[2*(i-1)] -= acc.x / m[i-1];
-                a[2*(i-1)+1] -= acc.y / m[i-1];
-            }
-
-            acc.x -= yp[2*i] * 0.05;
-            acc.y -= yp[2*i+1] * 0.05;
-            acc = acc / m[i];
-
-            a[2*i] += acc.x;
-            a[2*i+1] += acc.y;
-            a[2*i+1] -= 9.8;
+            a[2 * i + 1] -= 9.8;
         }
-        return a;
 
+        ApplySpringForces(springs, y, yp, a, m);
+        return a;
     }};
 
     //State state{{1.5,0.5, 0.1,1.0, -0.5,-0.5, -1.0,0.0, 0.0,2.0}, {0.0,0.0, -1.0,0.0, 0.0,0.0, 2.0,1.0, -4.0,0.0}};
 
-    State state{{1.5,0.5, 0,0},{0,0, 0,0}};
+    State state{{1.5,0.5, 0,0, 0,1},{0,0, 0,0, 0,-1}};
 
     double time = 0;
     double simTime = 0;
@@ -361,92 +263,23 @@ int main()
     double lastFrame = glfwGetTime();
     char fpsText[32] = {0};
 
-    double printFreq = 0.15;
+    double printFreq = 0.5;
     double printTimer = 0;
 
     // events
 
-    /*
-    AddEvent({"Example Event", 5, [](State& s) {
-                s.second += 1;
-            }});
-
-    AddEvent({"Example Event 2", 6, [](State& s) {
-                s.second *= 0.15;
-            }});
-
-    AddEvent({"Example Event 3", 8, [](State& s) {
-                s.first = 0;
-            }});
-    AddEvent({"Example Event 4", 8, [](State& s) {
-                s.second -= 1;
-            }});
-    */
-
-    for (int i = 0; i < ksize; ++i)
+    for (int i = 0; i < msize; ++i)
     {
-        const int index = i;
-        const double radiusValue = radius[i];
-
-        AddConditionEvent({
-            "floor",
-            [index, radiusValue](const State& s)
-            {
-                double val = s.first[2 * index + 1] + 1.0 - radiusValue;
-                return val;
-            },
-            [index, radiusValue](State& s)
-            {
-                s.first[2 * index + 1] = radiusValue - 1.0 + 1E-9;
-                s.second[2 * index] *= 0.9995;
-                s.second[2 * index + 1] *= -0.65;
-
-                if (s.second[2 * index + 1] < 1E-9)
-                {
-                    s.first[2 * index + 1] = radiusValue - 1.0 + 1E-9;
-                    s.second[2 * index + 1] = 0.0;
-                }
-            }
-        });
+        AddFloorCollision(static_cast<std::size_t>(i), radius[i]);
     }
 
-    AddDepEvent({
-        "Collision",
-        [&](const State& s)
-        {
-            DVec2 a = {s.first[0], s.first[1]};
-            DVec2 b = {s.first[2], s.first[3]};
-            double sqrDist = (b - a).sqrMag();
-            double sqrRad = radius[0] + radius[1];
-            sqrRad *= sqrRad;
-            return sqrDist-sqrRad;
-        },
-        [&](State& s)
-        {
-            DVec2 pa = {s.first[0], s.first[1]};
-            DVec2 pb = {s.first[2], s.first[3]};
+    if (ksize >= 2)
+    {
+        AddCollisionEvent({0, 1, 0.95}, m, radius);
+    }
 
-            DVec2 va = {s.second[0], s.second[1]};
-            DVec2 vb = {s.second[2], s.second[3]};
-
-            //DVec2 colVel = va - vb;
-            DVec2 normal = pa - pb; // to A
-            normal.Normalize();
-
-            double da = Dot(va, normal);
-            double db = Dot(vb, normal);
-
-            DVec2 deltaV = normal * (da * m[0] - db * m[1]);
-            
-            s.second[0] -= deltaV.x / m[0];
-            s.second[1] -= deltaV.y / m[0];
-
-            s.second[2] += deltaV.x / m[1];
-            s.second[3] += deltaV.y / m[1];
-        },
-        Direction::Negative,
-        true
-    });
+    AddCollisionEvent({0, 2, 0.95}, m, radius);
+    AddCollisionEvent({1, 2, 0.95}, m, radius);
 
     std::vector<std::vector<Vec2>> positions;
 
@@ -496,15 +329,14 @@ int main()
 
         renderer.DrawRect({-100, -101}, {200, 100}, {0.5f, 0.5f, 0.5f, 1.0f});
 
+        renderer.SetState(0, 5);
+        DrawSprings(renderer, springs, state);
+
         for(int i = 0; i < state.first.size() / 2; ++i)
         {
             Vec2 pos = Vec2(static_cast<float>(state.first[2*i]), static_cast<float>(state.first[2*i+1]));
-            renderer.SetState(0, 5);
-            Spring(renderer, prevPos, pos, 5*l[i], 0.025f*k[i], 0.01f, l[i]);
             renderer.SetState(0, 0);
             renderer.DrawCircle(16, {pos, {radius[i], radius[i]}, 0}, {0, 0, 1.0f, 1.0f});
-            prevPos = pos;
-            //renderer.DrawVector(pos, vel, 0.015f, {1, 1, 1, 1});
         }
 
         renderer.SetState(5, 0);
@@ -518,6 +350,25 @@ int main()
 
         if(printTimer >= printFreq)
         {
+            /*state.first.push_back(0.0);
+            state.first.push_back(0.0);
+            state.second.push_back(0.0);
+            state.second.push_back(0.0);
+
+            double NRad = 0.1 * sqrt(1/PI);
+
+            m.push_back(1.0);
+            radius.push_back(NRad);
+
+            int t = (state.first.size()-1)/2;
+
+            AddFloorCollision(t, NRad);
+
+            for(int i = 0; i < t; ++i)
+            {
+                AddCollisionEvent({t, i, 0.95}, m, radius);
+            }*/
+
             std::vector<Vec2> p;
             for(int i = 0; i < ksize; ++i)
             {
