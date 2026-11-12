@@ -11,59 +11,62 @@ double FindZero(double start, double end, Direction dir, E eval, S step)
     const double lo = std::min(start, end);
     const double hi = std::max(start, end);
 
+    const auto crosses = [](double a, double b, Direction d) {
+        switch (d)
+        {
+            case Direction::Positive:
+                return a <= 0.0 && b >= 0.0;
+            case Direction::Negative:
+                return a >= 0.0 && b <= 0.0;
+            case Direction::Both:
+                return (a < 0.0 && b > 0.0) ||
+                       (a > 0.0 && b < 0.0) ||
+                       (a == 0.0) ||
+                       (b == 0.0);
+            default:
+                return false;
+        }
+    };
+
     const auto valueAt = [&](double x) {
         return eval(step(x));
     };
 
-    const double lowValue = valueAt(lo);
-    const double highValue = valueAt(hi);
+    const double leftValue = valueAt(lo);
+    const double rightValue = valueAt(hi);
 
-    if (lowValue == 0.0) return lo;
-    if (highValue == 0.0) return hi;
+    if (leftValue == 0.0) return lo;
+    if (rightValue == 0.0) return hi;
+    if (!crosses(leftValue, rightValue, dir))
+    {
+        return hi;
+    }
 
     double low = lo;
     double high = hi;
-    double lowVal = lowValue;
-    double highVal = highValue;
+    double lowValue = leftValue;
 
-    for (int i = 0; i < 64; ++i)
+    for (int i = 0; i < 24; ++i)
     {
         const double mid = 0.5 * (low + high);
-        const double midVal = valueAt(mid);
+        const double midValue = valueAt(mid);
 
-        if (midVal == 0.0)
+        if (midValue == 0.0)
         {
             return mid;
         }
 
-        const bool moveHigh = [&]() {
-            switch (dir)
-            {
-                case Direction::Positive:
-                    return lowVal <= 0.0 && midVal >= 0.0;
-                case Direction::Negative:
-                    return lowVal >= 0.0 && midVal <= 0.0;
-                case Direction::Both:
-                    return (lowVal < 0.0 && midVal > 0.0) ||
-                           (lowVal > 0.0 && midVal < 0.0) ||
-                           (lowVal == 0.0) || (midVal == 0.0);
-                default:
-                    return false;
-            }
-        }();
-
-        if (moveHigh)
+        if (crosses(lowValue, midValue, dir))
         {
             high = mid;
-            highVal = midVal;
         }
         else
         {
             low = mid;
-            lowVal = midVal;
+            lowValue = midValue;
         }
 
-        if (high == low)
+        if (high - low <= 1e-12 * std::max(1.0, std::abs(low) + std::abs(high)))
         {
             break;
         }

@@ -40,7 +40,7 @@ struct DepEvent
     bool sign; // true = positive (or zero), false = negative
 
     bool destroyAfter = false;
-    int maxTriggersPerStep = 16;
+    int maxTriggersPerStep = 4;
     int triggersThisStep = 0;
 };
 
@@ -59,7 +59,7 @@ struct ConditionEvent
     std::function<void(State& s)> effect;
 
     bool destroyAfter = false;
-    int maxTriggersPerStep = 16;
+    int maxTriggersPerStep = 4;
     int triggersThisStep = 0;
 };
 
