@@ -33,14 +33,20 @@ add_executable(HydraulicSim
     include/types.h
     include/system.h
     include/integrators.h
-    src/data.cpp
-    src/main.cpp
     include/data.h
     include/events.h
     include/zero.h
     include/simulation.h
     include/math.h
     include/physics.h
+    include/rendering.h
+    include/input.h
+    src/data.cpp
+    src/events.cpp
+    src/physics.cpp
+    src/rendering.cpp
+    src/input.cpp
+    src/main.cpp
 )
 
 # -----------------------------

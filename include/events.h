@@ -14,20 +14,8 @@ struct IndEvent
     std::function<void(State& s)> effect;
 };
 
-std::vector<IndEvent> independentEvents;
-
-void AddEvent(IndEvent e)
-{
-    auto it = std::lower_bound(
-        independentEvents.begin(),
-        independentEvents.end(),
-        e.value,
-        [](const IndEvent& ev, double time) {
-            return ev.value < time;
-        }
-    );
-    independentEvents.insert(it, std::move(e));
-};
+extern std::vector<IndEvent> independentEvents;
+void AddEvent(IndEvent e);
 
 struct DepEvent
 {
@@ -44,12 +32,8 @@ struct DepEvent
     int triggersThisStep = 0;
 };
 
-std::vector<DepEvent> dependentEvents;
-
-void AddDepEvent(DepEvent e)
-{
-    dependentEvents.push_back(std::move(e));
-};
+extern std::vector<DepEvent> dependentEvents;
+void AddDepEvent(DepEvent e);
 
 struct ConditionEvent
 {
@@ -63,9 +47,5 @@ struct ConditionEvent
     int triggersThisStep = 0;
 };
 
-std::vector<ConditionEvent> conditionEvents;
-
-void AddConditionEvent(ConditionEvent e)
-{
-    conditionEvents.push_back(std::move(e));
-};
+extern std::vector<ConditionEvent> conditionEvents;
+void AddConditionEvent(ConditionEvent e);

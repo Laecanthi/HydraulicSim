@@ -14,133 +14,13 @@
 #include "../include/zero.h"
 #include "../include/math.h"
 #include "../include/physics.h"
+#include "../include/rendering.h"
+#include "../include/input.h"
 #include "../include/simulation.h"
 
 using namespace LGDL;
 
 std::ofstream report;
-
-namespace {
-    double g_scrollDeltaY = 0.0;
-    bool g_isPanning = false;
-    double g_lastMouseX = 0.0;
-    double g_lastMouseY = 0.0;
-
-    void CameraScrollCallback(GLFWwindow*, double, double yOffset)
-    {
-        g_scrollDeltaY += yOffset;
-    }
-
-    void UpdateCameraInput(double dt, Camera& camera, GLFWwindow* window, const Screen& screen)
-    {
-        // Mouse wheel zoom.
-        if (g_scrollDeltaY != 0.0)
-        {
-            const float zoomFactor = std::pow(1.12f, static_cast<float>(g_scrollDeltaY));
-            camera.zoom *= zoomFactor;
-            camera.zoom = std::clamp(camera.zoom, 0.15f, 24.0f);
-            g_scrollDeltaY = 0.0;
-        }
-
-        // Keyboard pan.
-        Vec2 keyboardPan = {0.0f, 0.0f};
-        if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
-            keyboardPan.y += 1.0f;
-        if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS)
-            keyboardPan.y -= 1.0f;
-        if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
-            keyboardPan.x += 1.0f;
-        if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS)
-            keyboardPan.x -= 1.0f;
-
-        if (keyboardPan.x != 0.0f || keyboardPan.y != 0.0f)
-        {
-            const float speed = 0.75f / std::max(camera.zoom, 0.05f);
-            camera.position += keyboardPan * speed * dt;
-        }
-
-        // Mouse drag pan.
-        double mouseX = 0.0;
-        double mouseY = 0.0;
-        glfwGetCursorPos(window, &mouseX, &mouseY);
-
-        if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
-        {
-            if (!g_isPanning)
-            {
-                g_lastMouseX = mouseX;
-                g_lastMouseY = mouseY;
-                g_isPanning = true;
-            }
-            else
-            {
-                const float deltaX = static_cast<float>(mouseX - g_lastMouseX);
-                const float deltaY = static_cast<float>(mouseY - g_lastMouseY);
-                const float panScaleX = 1.0f / std::max(camera.zoom / camera.aspectRatio, 0.05f);
-                const float panScaleY = 1.0f / std::max(camera.zoom, 0.05f);
-
-                camera.position.x -= deltaX * panScaleX / screen.dimensions.x * 2;
-                camera.position.y += deltaY * panScaleY / screen.dimensions.y * 2;
-
-                g_lastMouseX = mouseX;
-                g_lastMouseY = mouseY;
-            }
-        }
-        else
-        {
-            g_isPanning = false;
-        }
-
-        // Keep camera within a sane view range.
-        camera.position.x = std::clamp(camera.position.x, -50.0f, 50.0f);
-        camera.position.y = std::clamp(camera.position.y, -50.0f, 50.0f);
-    }
-}
-
-void Spring(Renderer& r, Vec2 start, Vec2 end, int segments, float w, float t, Color c)
-{
-    Vec2 diff = end - start;
-    float dist = VMag(diff);
-    Vec2 dir = diff / dist;
-    float eLength = w * 2;
-    if(dist / 4 < eLength) eLength = dist / 4;
-    Vec2 SS = start + dir * eLength;
-    Vec2 SE = end - dir * eLength;
-    float SD = dist - eLength * 2;
-    r.DrawLine(start, SS, t, c);
-    r.DrawLine(end, SE, t, c);
-    Vec2 perp = {-dir.y, dir.x};
-    segments *= 2;
-    float segment = SD / (segments + 1);
-    r.DrawLine(SS, SS + dir * segment + perp * w, t, c);
-    r.DrawLine(SE, SE - dir * segment - perp * w, t, c);
-    float joint = t * 0.6f;
-    for(int i = 1; i < segments; ++++i) // odd
-    {
-        r.DrawLine(SS + dir * segment * i + perp * w, SS + dir * segment * (i + 1) - perp * w, t, c);
-        r.DrawCircle(6, {SS + dir * segment * i + perp * w, {joint,joint}, 0}, c);
-    }
-    for(int i = 2; i < segments; ++++i) // even
-    {
-        r.DrawLine(SS + dir * segment * i - perp * w, SS + dir * segment * (i + 1) + perp * w, t, c);
-        r.DrawCircle(6, {SS + dir * segment * i - perp * w, {joint,joint}, 0}, c);
-    }
-    r.DrawCircle(6, {SS + dir * segment * segments - perp * w, {joint,joint}, 0}, c);
-    r.DrawCircle(6, {SS, {joint,joint}, 0}, c);
-    r.DrawCircle(6, {SE, {joint,joint}, 0}, c);
-    float radius = t*2;
-    r.DrawCircle(8, {start, {radius,radius}, 0}, c);
-    r.DrawCircle(8, {end, {radius,radius}, 0}, c);
-}
-
-void Spring(Renderer& r, Vec2 start, Vec2 end, int segments, float w, float t, float l)
-{
-    float d = DistanceSquared(start, end);
-    l *= l;
-    float stress = min((d - l) * (d - l), 1);
-    Color c = {1.0f, 1.0f - stress, 1.0f - stress, 1.0f};
-    Spring(r, start, end, segments, w, t, c);
-}
 
 int main()
 {
