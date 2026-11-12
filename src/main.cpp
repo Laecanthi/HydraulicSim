@@ -185,7 +185,7 @@ int main()
     glfwGetFramebufferSize(window, &width, &height);
 
     Camera camera{};
-    camera.position = {1.0f, 0.0f};
+    camera.position = {0.0f, 0.0f};
     camera.zoom = 1.0f;
     camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 
@@ -213,47 +213,15 @@ int main()
 
     if(rCopy != -1) rTitle += " (" + std::to_string(rCopy) + ")";
 
-    //std::vector<double> k = {5, 2, 1, 5, 25};
-    std::vector<double> k = {5, 2};
-    std::vector<double> l = {1, 0.25, 0.5, 1, 0.25};
-    //std::vector<double> m = {1, 2, 0.5, 5, 2.5};
-    std::vector<double> m = {1, 2, 0.5};
-    std::vector<float> radius;
-
-    int ksize = k.size();
-    int msize = m.size();
-
-    l.resize(ksize, 1.0);
-    //m.resize(ksize, 1.0);
-    radius.resize(msize, 1.0);
-
-    for(int i = 0; i < msize; ++i)
-    {
-        radius[i] = 0.1 * sqrt(m[i]/PI);
-    }
-
     std::vector<SpringInteraction> springs;
-    AddSpring(springs, 0, DVec2{0.0, 0.0}, k[0], l[0], 0.05);
-    for (std::size_t i = 0; i + 1 < ksize; ++i)
-    {
-        AddSpring(springs, i, i + 1, k[i], l[i], 0.05);
-    }
 
     SecondOrder sys{[&](double, std::vector<double> y, std::vector<double> yp) {
         std::vector<double> a(y.size(), 0.0);
 
-        for (std::size_t i = 0; i < y.size() / 2; ++i)
-        {
-            a[2 * i + 1] -= 9.8;
-        }
-
-        ApplySpringForces(springs, y, yp, a, m);
         return a;
     }};
 
-    //State state{{1.5,0.5, 0.1,1.0, -0.5,-0.5, -1.0,0.0, 0.0,2.0}, {0.0,0.0, -1.0,0.0, 0.0,0.0, 2.0,1.0, -4.0,0.0}};
-
-    State state{{1.5,0.5, 0,0, 0,1},{0,0, 0,0, 0,-1}};
+    State state = {{0}, {0}};
 
     double time = 0;
     double simTime = 0;
@@ -267,21 +235,6 @@ int main()
     double printTimer = 0;
 
     // events
-
-    for (int i = 0; i < msize; ++i)
-    {
-        AddFloorCollision(static_cast<std::size_t>(i), radius[i]);
-    }
-
-    if (ksize >= 2)
-    {
-        AddCollisionEvent({0, 1, 0.95}, m, radius);
-    }
-
-    AddCollisionEvent({0, 2, 0.95}, m, radius);
-    AddCollisionEvent({1, 2, 0.95}, m, radius);
-
-    std::vector<std::vector<Vec2>> positions;
 
     AddReportEntry(report, "h", h);
 
@@ -332,12 +285,7 @@ int main()
         renderer.SetState(0, 5);
         DrawSprings(renderer, springs, state);
 
-        for(int i = 0; i < state.first.size() / 2; ++i)
-        {
-            Vec2 pos = Vec2(static_cast<float>(state.first[2*i]), static_cast<float>(state.first[2*i+1]));
-            renderer.SetState(0, 0);
-            renderer.DrawCircle(16, {pos, {radius[i], radius[i]}, 0}, {0, 0, 1.0f, 1.0f});
-        }
+        // normal stuff
 
         renderer.SetState(5, 0);
        
@@ -350,31 +298,6 @@ int main()
 
         if(printTimer >= printFreq)
         {
-            /*state.first.push_back(0.0);
-            state.first.push_back(0.0);
-            state.second.push_back(0.0);
-            state.second.push_back(0.0);
-
-            double NRad = 0.1 * sqrt(1/PI);
-
-            m.push_back(1.0);
-            radius.push_back(NRad);
-
-            int t = (state.first.size()-1)/2;
-
-            AddFloorCollision(t, NRad);
-
-            for(int i = 0; i < t; ++i)
-            {
-                AddCollisionEvent({t, i, 0.95}, m, radius);
-            }*/
-
-            std::vector<Vec2> p;
-            for(int i = 0; i < ksize; ++i)
-            {
-                p.push_back(Vec2(state.first[2*i], state.first[2*i+1]));
-            }
-            positions.push_back(p);
 
             log << simTime << ","
                 << state.first[0] << "\n";
@@ -384,13 +307,7 @@ int main()
 
         renderer.SetState(0, -5);
 
-        for(int i = 1; i < positions.size(); ++i)
-        {
-            for(int j = 0; j < ksize; ++j)
-            {
-                renderer.DrawLine(positions.at(i-1).at(j), positions.at(i).at(j), 0.01f, {1,1,1,0.25});
-            }
-        }
+        // background stuff
 
         renderer.Flush();
 
