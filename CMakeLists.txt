@@ -41,11 +41,15 @@ add_executable(HydraulicSim
     include/physics.h
     include/rendering.h
     include/input.h
+    include/simulation_setup.h
+    include/simulation_rendering.h
     src/data.cpp
     src/events.cpp
     src/physics.cpp
     src/rendering.cpp
     src/input.cpp
+    src/simulation_setup.cpp
+    src/simulation_rendering.cpp
     src/main.cpp
 )
 

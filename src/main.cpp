@@ -17,6 +17,8 @@
 #include "../include/rendering.h"
 #include "../include/input.h"
 #include "../include/simulation.h"
+#include "../include/simulation_setup.h"
+#include "../include/simulation_rendering.h"
 
 using namespace LGDL;
 
@@ -94,14 +96,10 @@ int main()
     if(rCopy != -1) rTitle += " (" + std::to_string(rCopy) + ")";
 
     std::vector<SpringInteraction> springs;
+    SimulationSystem sys;
+    State state;
 
-    SecondOrder sys{[&](double, std::vector<double> y, std::vector<double> yp) {
-        std::vector<double> a(y.size(), 0.0);
-
-        return a;
-    }};
-
-    State state = {{0}, {0}};
+    InitializeSimulationSystem(sys, state, springs, independentEvents, dependentEvents, conditionEvents);
 
     double time = 0;
     double simTime = 0;
@@ -154,16 +152,7 @@ int main()
 
         renderer.BeginFrame(camera, screen);
 
-        Vec2 prevPos = {0,0};
-
-        renderer.SetState(0, 10);
-
-        // ground: y = -1
-
-        renderer.DrawRect({-100, -101}, {200, 100}, {0.5f, 0.5f, 0.5f, 1.0f});
-
-        renderer.SetState(0, 5);
-        DrawSprings(renderer, springs, state);
+        DrawSimulationScene(renderer, springs, state);
 
         // normal stuff
 

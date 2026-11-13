@@ -44,9 +44,23 @@ void ApplySpringForces(
     std::vector<double>& a,
     const std::vector<double>& masses)
 {
+    if (y.size() < 2 || yp.size() < 2 || a.size() < y.size())
+    {
+        return;
+    }
+
     for (const auto& spring : springs)
     {
         const std::size_t particleCount = y.size() / 2;
+
+        if (spring.a >= masses.size() && !spring.aIsFixed)
+        {
+            continue;
+        }
+        if (spring.b >= masses.size() && !spring.bIsFixed)
+        {
+            continue;
+        }
 
         const auto pointForA = [&]() -> DVec2
         {
@@ -54,7 +68,7 @@ void ApplySpringForces(
             {
                 return spring.anchorA;
             }
-            if (spring.a >= particleCount)
+            if (spring.a >= particleCount || 2 * spring.a + 1 >= y.size())
             {
                 return {0.0, 0.0};
             }
@@ -67,7 +81,7 @@ void ApplySpringForces(
             {
                 return spring.anchorB;
             }
-            if (spring.b >= particleCount)
+            if (spring.b >= particleCount || 2 * spring.b + 1 >= y.size())
             {
                 return {0.0, 0.0};
             }
@@ -80,26 +94,48 @@ void ApplySpringForces(
         const double dist = std::max(rel.mag(), 1e-9);
         const DVec2 dir = rel / dist;
 
-        const double velA = spring.aIsFixed ? 0.0 : yp[2 * spring.a];
-        const double velB = spring.bIsFixed ? 0.0 : yp[2 * spring.b];
-        const double velAY = spring.aIsFixed ? 0.0 : yp[2 * spring.a + 1];
-        const double velBY = spring.bIsFixed ? 0.0 : yp[2 * spring.b + 1];
-        const double relVel = ((velB - velA) * dir.x) + ((velBY - velAY) * dir.y);
+        const auto velocityForA = [&]() -> DVec2
+        {
+            if (spring.aIsFixed || spring.a >= particleCount || 2 * spring.a + 1 >= yp.size())
+            {
+                return {0.0, 0.0};
+            }
+            return {yp[2 * spring.a], yp[2 * spring.a + 1]};
+        };
+
+        const auto velocityForB = [&]() -> DVec2
+        {
+            if (spring.bIsFixed || spring.b >= particleCount || 2 * spring.b + 1 >= yp.size())
+            {
+                return {0.0, 0.0};
+            }
+            return {yp[2 * spring.b], yp[2 * spring.b + 1]};
+        };
+
+        const DVec2 velA = velocityForA();
+        const DVec2 velB = velocityForB();
+        const double relVel = ((velB.x - velA.x) * dir.x) + ((velB.y - velA.y) * dir.y);
         const double forceMag = -(spring.stiffness * (dist - spring.restLength)) - (spring.damping * relVel);
         const DVec2 force = dir * forceMag;
 
-        if (!spring.aIsFixed && spring.a < particleCount)
+        if (!spring.aIsFixed && spring.a < particleCount && spring.a < masses.size())
         {
             const std::size_t ia = spring.a * 2;
-            a[ia] -= force.x / masses[spring.a];
-            a[ia + 1] -= force.y / masses[spring.a];
+            if (ia + 1 < a.size())
+            {
+                a[ia] -= force.x / masses[spring.a];
+                a[ia + 1] -= force.y / masses[spring.a];
+            }
         }
 
-        if (!spring.bIsFixed && spring.b < particleCount)
+        if (!spring.bIsFixed && spring.b < particleCount && spring.b < masses.size())
         {
             const std::size_t ib = spring.b * 2;
-            a[ib] += force.x / masses[spring.b];
-            a[ib + 1] += force.y / masses[spring.b];
+            if (ib + 1 < a.size())
+            {
+                a[ib] += force.x / masses[spring.b];
+                a[ib + 1] += force.y / masses[spring.b];
+            }
         }
     }
 }

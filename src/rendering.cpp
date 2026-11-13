@@ -11,6 +11,11 @@ LGDL::Vec2 GetSpringEndpoint(const SpringInteraction& spring, const State& state
         return {static_cast<float>(anchor.x), static_cast<float>(anchor.y)};
     }
 
+    if (2 * idx + 1 >= state.first.size())
+    {
+        return {0.0f, 0.0f};
+    }
+
     return {static_cast<float>(state.first[2 * idx]), static_cast<float>(state.first[2 * idx + 1])};
 }
 
