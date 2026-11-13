@@ -5,7 +5,7 @@
 void InitializeSimulationSystem(
     SimulationSystem& system,
     State& state,
-    std::vector<SpringInteraction>& springs,
+    SimulationData& data,
     std::vector<IndEvent>& independent,
     std::vector<DepEvent>& dependent,
     std::vector<ConditionEvent>& conditions)
@@ -14,30 +14,28 @@ void InitializeSimulationSystem(
     (void)dependent;
     (void)conditions;
 
-    state = State{{0.0,0.0, 1.0,0.0}, {0.0,0.0, 0.0,0.0}};
-    springs.clear();
-
-    const std::vector<double> masses = {2.0, 1.0};
-    const std::vector<float> radii = {0.4f, 0.2f};
-
-    AddSpring(springs, 0, 1, 5.0, 1.0, 0.2);
-    AddSpring(springs, 0, DVec2{0.0, 0.0}, 2.0, 1.3, 0.1);
-    AddCollisionEvent({0, 1, 0.9}, masses, radii);
-    AddFloorCollision(0, 0.4, -1.0, 0.65, 0.9995);
-    AddFloorCollision(1, 0.2, -1.0, 0.65, 0.9995);
+    state = State{{5.0, 0.0}, {0.0, 0.0}};
+    data.volume = {5,5};
+    data.connections.push_back({0,1});
 
     const SimulationAccel accel = [&](double, const std::vector<double>& y, const std::vector<double>& yp) {
-        std::vector<double> a(y.size(), 0.0);
+        std::vector<double> acc(y.size(), 0.0);
 
-        ApplySpringForces(springs, y, yp, a, masses);
-
-        constexpr double gravity = -9.81;
-        for (std::size_t i = 1; i < y.size(); i += 2)
+        for(int i = 0; i < data.connections.size(); ++i)
         {
-            a[i] += gravity;
+            const int a = data.connections[i].first;
+            const int b = data.connections[i].second;
+            double diff = y[a] - y[b];
+            acc[a] = -diff;
+            acc[b] = +diff;
         }
 
-        return a;
+        for(int i = 0; i < y.size(); ++i)
+        {
+            acc[i] += yp[i] * -0.95;
+        }
+
+        return acc;
     };
 
     system = SimulationSystem{accel};

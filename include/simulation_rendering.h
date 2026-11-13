@@ -8,5 +8,6 @@
 
 void DrawSimulationScene(
     LGDL::Renderer& renderer,
-    const std::vector<SpringInteraction>& springs,
-    const State& state);
+    LGDL::Font& font,
+    const State& state,
+    const SimulationData& data);

@@ -12,6 +12,11 @@ enum Direction
     Both      // going in either direction
 };
 
+struct SimulationData{
+    std::vector<double> volume;
+    std::vector<Pair<int>> connections;
+};
+
 #ifndef LSIM_STATE
 // 1: double
 // 2: std::vector<double>

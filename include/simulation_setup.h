@@ -6,6 +6,7 @@
 #include "events.h"
 #include "physics.h"
 #include "simulation.h"
+#include "types.h"
 
 using SimulationAccel = std::function<std::vector<double>(double, const std::vector<double>&, const std::vector<double>&)>;
 using SimulationSystem = SecondOrder<SimulationAccel>;
@@ -13,7 +14,7 @@ using SimulationSystem = SecondOrder<SimulationAccel>;
 void InitializeSimulationSystem(
     SimulationSystem& system,
     State& state,
-    std::vector<SpringInteraction>& springs,
+    SimulationData& data,
     std::vector<IndEvent>& independent,
     std::vector<DepEvent>& dependent,
     std::vector<ConditionEvent>& conditions);

@@ -95,11 +95,11 @@ int main()
 
     if(rCopy != -1) rTitle += " (" + std::to_string(rCopy) + ")";
 
-    std::vector<SpringInteraction> springs;
+    SimulationData data;
     SimulationSystem sys;
     State state;
 
-    InitializeSimulationSystem(sys, state, springs, independentEvents, dependentEvents, conditionEvents);
+    InitializeSimulationSystem(sys, state, data, independentEvents, dependentEvents, conditionEvents);
 
     double time = 0;
     double simTime = 0;
@@ -152,7 +152,7 @@ int main()
 
         renderer.BeginFrame(camera, screen);
 
-        DrawSimulationScene(renderer, springs, state);
+        DrawSimulationScene(renderer, roboto, state, data);
 
         // normal stuff
 
