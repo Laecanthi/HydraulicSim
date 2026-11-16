@@ -18,13 +18,14 @@ void DrawSimulationScene(
 
     std::vector<float> pressure;
     std::vector<float> sideLength;
-    pressure.resize(state.first.size());
-    sideLength.resize(state.first.size());
+    pressure.resize(data.tankIDs.size());
+    sideLength.resize(data.tankIDs.size());
     const float padding = 0.2f;
     float acc = 0;
-    for(int i = 0; i < state.first.size(); ++i)
+    for(int i = 0; i < data.tankIDs.size(); ++i)
     {
-        pressure[i] = static_cast<float>((data.volume[i] - state.first[i]) / data.volume[i]);
+        const int id = data.tankIDs[i];
+        pressure[i] = static_cast<float>((data.volume[i] - state.first[id]) / data.volume[i]);
         sideLength[i] = sqrtf(static_cast<float>(data.volume[i]));
         float fill = std::min(pressure[i], 1.0f) * sideLength[i];
         float overpressure = std::max(pressure[i], 1.0f) - 1.0f;
@@ -33,13 +34,20 @@ void DrawSimulationScene(
         acc += sideLength[i] + 0.5f;
     }
 
+    Gauge gauge = Gauge("Pressure", {1,0}, 0.5f, 5, 5, 0, 1, pressure[0]);
+
+    DrawGauge(renderer, gauge);
+
     renderer.SetState(5, 0);
 
+    DrawGaugeLabel(renderer, font, gauge);
+
     acc = 0;
-    for(int i = 0; i < state.first.size(); ++i)
+    for(int i = 0; i < data.tankIDs.size(); ++i)
     {
-        renderer.Write(std::format("{0:.2f}", pressure[i]), {acc, -0.2f - padding}, 0.15f, font, {1,1,1,1});
+        const int id = data.tankIDs[i];
+        renderer.Write(std::format("{0:.2f}", pressure[i]), {acc - padding, -0.2f - padding}, 0.15f, font, {1,1,1,1});
+        renderer.Write(std::format("{0:.2f}", state.first[id]), {acc + 0.05f, 0.05f}, 0.15f, font, {1,1,1,1});
         acc += sideLength[i] + 0.5f;
     }
-    
 }
