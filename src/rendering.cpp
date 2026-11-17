@@ -3,6 +3,51 @@
 #include <algorithm>
 #include <format>
 
+std::string format_compact(double value)
+{
+    static const char* suffixes[] = { "", "K", "M", "B", "T" };
+    
+    if (value == 0) return "0.00";
+    
+    // Determine the magnitude index (0 = none, 1 = K, 2 = M, etc.)
+    int i = std::max(0, std::min(4, static_cast<int>(std::log10(std::abs(value)) / 3)));
+    
+    // Scale the number down to the appropriate suffix
+    double scaled = value / std::pow(1000, i);
+    
+    // Format to 3 significant figures dynamically based on size
+    if (std::abs(scaled) >= 100) {
+        return std::format("{:.0f}{}", scaled, suffixes[i]); // e.g., 123M
+    } else if (std::abs(scaled) >= 10) {
+        return std::format("{:.1f}{}", scaled, suffixes[i]); // e.g., 12.3M
+    } else {
+        return std::format("{:.2f}{}", scaled, suffixes[i]); // e.g., 1.23M
+    }
+}
+
+std::string format_unit(double value, std::string unit)
+{
+    static const char* suffixes[] = { "p", "n", "micro", "m", "", "k", "M", "G", "T" };
+    // 4 lower than none, 4 higher than none
+    
+    if (value == 0) return "0.00" + unit;
+    
+    // Determine the magnitude index (2 = micro, 3 = m, 4 = none, 5 = k, 6 = M, etc.)
+    int i = 4 + std::max(-4, std::min(4, static_cast<int>(std::log10(std::abs(value)) / 3)));
+    
+    // Scale the number down to the appropriate suffix
+    double scaled = value / std::pow(1000, i - 4);
+    
+    // Format to 3 significant figures dynamically based on size
+    if (std::abs(scaled) >= 100) {
+        return std::format("{:.0f}{}{}", scaled, suffixes[i], unit); // e.g., 123MPa
+    } else if (std::abs(scaled) >= 10) {
+        return std::format("{:.1f}{}{}", scaled, suffixes[i], unit); // e.g., 12.3km
+    } else {
+        return std::format("{:.2f}{}{}", scaled, suffixes[i], unit); // e.g., 1.23ns
+    }
+}
+
 Vec2 GetSpringEndpoint(const SpringInteraction& spring, const State& state, bool isA)
 {
     const std::size_t idx = isA ? spring.a : spring.b;
@@ -143,7 +188,7 @@ void DrawGauge(Renderer& renderer, Gauge& g)
 void DrawGaugeLabel(Renderer& renderer, Font font, Gauge& g)
 {
     renderer.Write(g.title, g.pos - Vec2(0, 0.75f * g.size), 0.15f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 21);
-    renderer.Write(std::format("{0:.2f}", g.value), g.pos - Vec2(0, 0.8f * g.size), 0.1f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 23);
+    renderer.Write(format_unit(g.value, "Pa"), g.pos - Vec2(0, 0.8f * g.size), 0.1f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 23);
 
     float angleStep = PI * 1.5f / (float)(g.major - 1);
     double valueStep = (g.max - g.min) / (double)(g.major - 1);
@@ -170,7 +215,7 @@ void DrawGaugeLabel(Renderer& renderer, Font font, Gauge& g)
 
         position += g.pos;
 
-        renderer.Write(std::format("{0:.2g}", v), position,
+        renderer.Write(format_unit(v, "Pa"), position,
                        0.1f * g.size,
                        font, {0.1f, 0.1f, 0.1f, 1},
                        anchor
@@ -178,4 +223,85 @@ void DrawGaugeLabel(Renderer& renderer, Font font, Gauge& g)
         angle -= angleStep;
         v += valueStep;
     }
+}
+
+void DrawPipe(Renderer& renderer, float diameter, float bendRadius, Vec2 startPos, float startAngle, Vec2 endPos, float endAngle, std::vector<Vec2> bends)
+{
+
+    const float radius = diameter / 2;
+
+    bends.push_back(endPos + Polar(endAngle, diameter));
+    bends.push_back(endPos);
+    bends.insert(bends.begin(), startPos + Polar(startAngle, diameter));
+
+    Vec2 pos = startPos;
+    float angle = startAngle;
+
+    std::vector<Vec2> points;
+
+    points.push_back(startPos);
+
+    for(Vec2 bend : bends)
+    {
+        float nextAngle = VDir(bend - pos);
+        Vec2 perpVec = Vec2(-sinf(nextAngle), cosf(nextAngle));
+        //renderer.DrawLine(pos, bend, 0.015f, {1,0,0,1});
+        //renderer.DrawLine(pos + perpVec * radius, bend + perpVec * radius, 0.015f, {0,0,1,1});
+
+        float delAngle = nextAngle - (angle + PI);
+        float bisect = delAngle/2;
+
+        float distSide = bendRadius / tanf(std::abs(bisect));
+        float distCenter = bendRadius / sinf(std::abs(bisect));
+
+        bisect += angle + PI;
+        //renderer.DrawVector(pos, Polar(bisect, 0.15f), 0.015f, {0,1,0,1});
+
+        if(delAngle+PI<=0)
+        {
+            distSide *= -1;
+            distCenter *= -1;
+        }
+
+        Vec2 bendCenter = pos + Polar(bisect, distCenter);
+
+        //renderer.DrawLineArc(32, 0.025f, 0, 2 * PI, {bendCenter, {bendRadius, bendRadius}, 0}, {1,1,1,1});
+
+        Vec2 end = pos - Polar(angle, distSide);
+        Vec2 nextStart = pos + Polar(nextAngle, distSide);
+
+        //renderer.DrawCircle(16, {end, {0.015f, 0.015f}, 0}, {1,1,0,1});
+        //renderer.DrawCircle(16, {nextStart, {0.015f, 0.015f}, 0}, {1,1,0,1});
+
+        points.push_back(end);
+        points.push_back(bendCenter);
+        points.push_back(nextStart);
+
+        pos = bend;
+        angle = nextAngle;
+    }
+
+    float outsideRadius = bendRadius + radius;
+    Vec2 last;
+
+    for(int i = 0; i + 2 < points.size(); i += 3)
+    {
+        renderer.DrawLine(points[i], points[i+1], diameter, {0.5f,0.5f,0.5f,1});
+
+        float s = VDir(points[i+1] - points[i+2]);
+        last = points[i+3];
+        float e = VDir(last - points[i+2]);
+
+        if(std::abs(e-s)>PI)
+        {
+            e += 2 * PI;
+        }
+        
+        renderer.DrawLineArc(16, diameter / outsideRadius, s, e, {points[i+2], {outsideRadius, outsideRadius}, 0}, {0.5f,0.5f,0.5f,1});
+    }
+
+    renderer.DrawLine(last, endPos, diameter, {0.5f,0.5f,0.5f,1});
+
+    renderer.DrawLine(startPos, startPos + Polar(startAngle, diameter * 0.5f), diameter * 1.25f, {0.2f,0.2f,0.2f,1});
+    renderer.DrawLine(endPos, endPos + Polar(endAngle, diameter * 0.5f), diameter * 1.25f, {0.2f,0.2f,0.2f,1});
 }

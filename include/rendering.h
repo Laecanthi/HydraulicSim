@@ -20,6 +20,8 @@ struct Gauge
     double value;
 };
 
+std::string format_compact(double value);
+std::string format_unit(double value, std::string unit);
 Vec2 GetSpringEndpoint(const SpringInteraction& spring, const State& state, bool isA);
 void DrawSpringShape(
     Renderer& renderer,
@@ -32,4 +34,4 @@ void DrawSpringShape(
 void DrawSprings(Renderer& renderer, const std::vector<SpringInteraction>& springs, const State& state);
 void DrawGauge(Renderer& renderer, Gauge& g);
 void DrawGaugeLabel(Renderer& renderer, Font font, Gauge& g);
-void DrawPipe();
+void DrawPipe(Renderer& renderer, float diameter, float bendRadius, Vec2 startPos, float startAngle, Vec2 endPos, float endAngle, std::vector<Vec2> bends);
