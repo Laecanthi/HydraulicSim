@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <format>
 
-LGDL::Vec2 GetSpringEndpoint(const SpringInteraction& spring, const State& state, bool isA)
+Vec2 GetSpringEndpoint(const SpringInteraction& spring, const State& state, bool isA)
 {
     const std::size_t idx = isA ? spring.a : spring.b;
     if ((isA && spring.aIsFixed) || (!isA && spring.bIsFixed))
@@ -21,35 +21,35 @@ LGDL::Vec2 GetSpringEndpoint(const SpringInteraction& spring, const State& state
 }
 
 void DrawSpringShape(
-    LGDL::Renderer& renderer,
-    const LGDL::Vec2& start,
-    const LGDL::Vec2& end,
+    Renderer& renderer,
+    const Vec2& start,
+    const Vec2& end,
     int segments,
     float w,
     float t,
-    const LGDL::Color& color)
+    const Color& color)
 {
-    LGDL::Vec2 diff = end - start;
-    float dist = LGDL::VMag(diff);
+    Vec2 diff = end - start;
+    float dist = VMag(diff);
     if (dist < 1e-6f)
     {
         return;
     }
 
-    LGDL::Vec2 dir = diff / dist;
+    Vec2 dir = diff / dist;
     float eLength = w * 2.0f;
     if (dist / 4.0f < eLength)
     {
         eLength = dist / 4.0f;
     }
 
-    LGDL::Vec2 ss = start + dir * eLength;
-    LGDL::Vec2 se = end - dir * eLength;
+    Vec2 ss = start + dir * eLength;
+    Vec2 se = end - dir * eLength;
     float sd = dist - eLength * 2.0f;
     renderer.DrawLine(start, ss, t, color);
     renderer.DrawLine(end, se, t, color);
 
-    LGDL::Vec2 perp = {-dir.y, dir.x};
+    Vec2 perp = {-dir.y, dir.x};
     segments *= 2;
     float segment = sd / (segments + 1);
     renderer.DrawLine(ss, ss + dir * segment + perp * w, t, color);
@@ -76,35 +76,35 @@ void DrawSpringShape(
     renderer.DrawCircle(8, {end, {radius, radius}, 0}, color);
 }
 
-void DrawSprings(LGDL::Renderer& renderer, const std::vector<SpringInteraction>& springs, const State& state)
+void DrawSprings(Renderer& renderer, const std::vector<SpringInteraction>& springs, const State& state)
 {
     for (const auto& spring : springs)
     {
-        const LGDL::Vec2 start = GetSpringEndpoint(spring, state, true);
-        const LGDL::Vec2 end = GetSpringEndpoint(spring, state, false);
-        const float springLength = LGDL::VMag(end - start);
+        const Vec2 start = GetSpringEndpoint(spring, state, true);
+        const Vec2 end = GetSpringEndpoint(spring, state, false);
+        const float springLength = VMag(end - start);
         const float targetLength = static_cast<float>(spring.restLength);
         const float stress = targetLength > 0.0f
             ? std::clamp((springLength - targetLength) / targetLength, 0.0f, 1.0f)
             : 0.0f;
 
-        LGDL::Color color = {1.0f, 1.0f - stress, 1.0f - stress, 1.0f};
+        Color color = {1.0f, 1.0f - stress, 1.0f - stress, 1.0f};
         DrawSpringShape(renderer, start, end, 5, 0.025f * static_cast<float>(spring.stiffness), 0.01f, color);
     }
 }
 
-void DrawGauge(LGDL::Renderer& renderer, Gauge& g)
+void DrawGauge(Renderer& renderer, Gauge& g)
 {
     renderer.DrawCircle(32, {g.pos, {g.size * 1.1f, g.size *1.1f}, 0}, {0.5f,0.5f,0.5f,1});
     renderer.DrawCircle(32, {g.pos, {g.size, g.size}, 0}, {0.9f,0.9f,0.9f,1});
 
-    float majorStep = LGDL::PI * 1.5f / (float)(g.major - 1);
+    float majorStep = PI * 1.5f / (float)(g.major - 1);
     float minorStep = majorStep / (float)g.minor;
 
-    float angle = - LGDL::PI * 0.75f;
+    float angle = - PI * 0.75f;
     for(int M = 1; M < g.major; ++M)
     {
-        renderer.DrawRect({g.pos + LGDL::Vec2(cosf(angle) * g.size * 0.825f, sinf(angle) * g.size * 0.825f),
+        renderer.DrawRect({g.pos + Vec2(cosf(angle) * g.size * 0.825f, sinf(angle) * g.size * 0.825f),
                           {0.15f * g.size, 0.025f * g.size}, angle},
                           {0.1f, 0.1f, 0.1f, 1});
 
@@ -112,7 +112,7 @@ void DrawGauge(LGDL::Renderer& renderer, Gauge& g)
         for(int m = 1; m < g.minor; ++m)
         {
             minorAngle -= minorStep;
-            renderer.DrawRect({g.pos + LGDL::Vec2(cosf(minorAngle) * g.size * 0.85f, sinf(minorAngle) * g.size * 0.85f),
+            renderer.DrawRect({g.pos + Vec2(cosf(minorAngle) * g.size * 0.85f, sinf(minorAngle) * g.size * 0.85f),
                               {0.1f * g.size, 0.01f * g.size}, minorAngle},
                               {0.1f, 0.1f, 0.1f, 1});
         }
@@ -120,39 +120,39 @@ void DrawGauge(LGDL::Renderer& renderer, Gauge& g)
         angle -= majorStep;
     }
 
-    renderer.DrawRect({g.pos + LGDL::Vec2(cosf(angle) * g.size * 0.825f, sinf(angle) * g.size * 0.825f),
+    renderer.DrawRect({g.pos + Vec2(cosf(angle) * g.size * 0.825f, sinf(angle) * g.size * 0.825f),
                           {0.15f * g.size, 0.025f * g.size}, angle},
                           {0.1f, 0.1f, 0.1f, 1});
     
-    renderer.DrawLineArc(32, 0.015f * g.size, -LGDL::PI * 0.75f, LGDL::PI * 0.75f,
-                         {g.pos, {g.size * 0.9f, g.size * 0.9f}, LGDL::PI * 0.5f},
+    renderer.DrawLineArc(32, 0.015f * g.size, -PI * 0.75f, PI * 0.75f,
+                         {g.pos, {g.size * 0.9f, g.size * 0.9f}, PI * 0.5f},
                          {0.1f, 0.1f, 0.1f, 1});
 
     float needle = - static_cast<float>((g.value - g.min) / g.max);
-    needle *= LGDL::PI * 1.5f;
-    needle -= LGDL::PI * 0.75f;
+    needle *= PI * 1.5f;
+    needle -= PI * 0.75f;
 
     renderer.DrawCircle(12, {g.pos, {0.05f * g.size, 0.05f * g.size}, 0}, {0.5f, 0.5f, 0.5f, 1});
     renderer.DrawCircle(12, {g.pos, {0.025f * g.size, 0.025f * g.size}, 0}, {0.95f, 0.1f, 0.1f, 1});
-    renderer.DrawLine(g.pos, g.pos + LGDL::Vec2(
+    renderer.DrawLine(g.pos, g.pos + Vec2(
                       cosf(needle) * g.size * 0.7f, sinf(needle) * g.size * 0.7f),
                       0.025f * g.size,
                       {0.95f, 0.1f, 0.1f, 1});
 }
 
-void DrawGaugeLabel(LGDL::Renderer& renderer, LGDL::Font font, Gauge& g)
+void DrawGaugeLabel(Renderer& renderer, Font font, Gauge& g)
 {
-    renderer.Write(g.title, g.pos - LGDL::Vec2(0, 0.75f * g.size), 0.15f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 21);
-    renderer.Write(std::format("{0:.2f}", g.value), g.pos - LGDL::Vec2(0, 0.8f * g.size), 0.1f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 23);
+    renderer.Write(g.title, g.pos - Vec2(0, 0.75f * g.size), 0.15f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 21);
+    renderer.Write(std::format("{0:.2f}", g.value), g.pos - Vec2(0, 0.8f * g.size), 0.1f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 23);
 
-    float angleStep = LGDL::PI * 1.5f / (float)(g.major - 1);
+    float angleStep = PI * 1.5f / (float)(g.major - 1);
     double valueStep = (g.max - g.min) / (double)(g.major - 1);
 
-    float angle = - LGDL::PI * 0.75f;
+    float angle = - PI * 0.75f;
     double v = (double)g.min;
     for(int M = 0; M < g.major; ++M)
     {
-        LGDL::Vec2 position = LGDL::Vec2(cosf(angle) * g.size * 0.75f, sinf(angle) * g.size * 0.75f);
+        Vec2 position = Vec2(cosf(angle) * g.size * 0.75f, sinf(angle) * g.size * 0.75f);
 
         int anchor = 11;
 

@@ -14,7 +14,7 @@ enum Direction
 
 struct SimulationData{
     std::vector<int> tankIDs;
-    std::vector<double> volume;
+    std::vector<Pair<double>> position;
     std::vector<Pair<int>> connections;
 };
 

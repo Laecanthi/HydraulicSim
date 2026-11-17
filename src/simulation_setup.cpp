@@ -2,6 +2,8 @@
 
 #include <vector>
 
+const double RHO = 1000;
+
 void InitializeSimulationSystem(
     SimulationSystem& system,
     State& state,
@@ -14,32 +16,36 @@ void InitializeSimulationSystem(
     (void)dependent;
     (void)conditions;
 
-    state = State{{1.0, 5.0, 0.0}, {0.0, 0.0, 0.0}};
-    data.tankIDs = {1,2};
-    data.volume = {5,1};
+    state = State{{1.0, 35000.0, 6000.0, 1.0, 8000.0, 1.0}, {0.0, 35000, 6000.0, 0.0, 8000.0, 0.0}};
+    data.tankIDs = {1,2,4};
+    data.position = {{0,0}, {1.5,-0.5}, {1.5, 0.5}};
     data.connections.push_back({0,1});
+    data.connections.push_back({0,2});
 
     const SimulationAccel accel = [&](double, const std::vector<double>& y, const std::vector<double>& yp) {
         std::vector<double> acc(y.size(), 0.0);
 
-        acc[data.tankIDs[0]] = y[0];
+        //acc[data.tankIDs[0]] = y[0] - yp[data.tankIDs[0]];
 
-        for(int i = 0; i < data.connections.size(); ++i)
+        /*for(Pair con : data.connections)
         {
-            const int a = data.connections[i].first;
-            const int b = data.connections[i].second;
-            const int ad = data.tankIDs[data.connections[i].first];
-            const int bd = data.tankIDs[data.connections[i].second];
-            double diff = y[ad]/data.volume[a] - y[bd]/data.volume[b];
-            acc[ad] = -diff;
-            acc[bd] = +diff;
-        }
+            int aid = data.tankIDs[con.first];
+            int bid = data.tankIDs[con.second];
 
-        for(int i = 0; i < data.tankIDs.size(); ++i)
-        {
-            const int id = data.tankIDs[i];
-            acc[id] += yp[id] * -0.95;
-        }
+            double deltaP = y[bid] - y[aid];
+
+            double driving = deltaP / (RHO * 1.5);
+            double friction = (0.02, std::abs(yp[aid]) * yp[aid]) / (2.0 * 0.025);
+
+            acc[aid] += driving - friction;
+            acc[bid] -= driving - friction;
+        }*/
+
+        acc[0] = (yp[data.tankIDs[1]] - yp[data.tankIDs[2]]) * 0.0025;
+        acc[0] -= 9.8;
+        acc[0] -= yp[0] * 0.9999;
+        acc[data.tankIDs[1]] = yp[data.tankIDs[1]] * -yp[0] / 2;
+        acc[data.tankIDs[2]] = yp[data.tankIDs[2]] * yp[0];
 
         return acc;
     };

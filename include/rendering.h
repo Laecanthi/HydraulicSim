@@ -6,10 +6,12 @@
 #include "math.h"
 #include "physics.h"
 
+using namespace LGDL;
+
 struct Gauge
 {
     std::string title;
-    LGDL::Vec2 pos;
+    Vec2 pos;
     float size;
     int major;
     int minor;
@@ -18,15 +20,16 @@ struct Gauge
     double value;
 };
 
-LGDL::Vec2 GetSpringEndpoint(const SpringInteraction& spring, const State& state, bool isA);
+Vec2 GetSpringEndpoint(const SpringInteraction& spring, const State& state, bool isA);
 void DrawSpringShape(
-    LGDL::Renderer& renderer,
-    const LGDL::Vec2& start,
-    const LGDL::Vec2& end,
+    Renderer& renderer,
+    const Vec2& start,
+    const Vec2& end,
     int segments,
     float w,
     float t,
-    const LGDL::Color& color);
-void DrawSprings(LGDL::Renderer& renderer, const std::vector<SpringInteraction>& springs, const State& state);
-void DrawGauge(LGDL::Renderer& renderer, Gauge& g);
-void DrawGaugeLabel(LGDL::Renderer& renderer, LGDL::Font font, Gauge& g);
+    const Color& color);
+void DrawSprings(Renderer& renderer, const std::vector<SpringInteraction>& springs, const State& state);
+void DrawGauge(Renderer& renderer, Gauge& g);
+void DrawGaugeLabel(Renderer& renderer, Font font, Gauge& g);
+void DrawPipe();
