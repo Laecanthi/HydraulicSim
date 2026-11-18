@@ -140,6 +140,7 @@ void ApplySpringForces(
     }
 }
 
+#if LSIM_DER
 void AddCollisionEvent(
     const CollisionInteraction& collision,
     const std::vector<double>& masses,
@@ -214,3 +215,4 @@ void AddFloorCollision(
         }
     });
 }
+#endif

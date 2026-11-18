@@ -133,7 +133,7 @@ int main()
         int steps = 0;
         while(simTime < time && steps < 16)
         {
-            stepWithEvents(RK4{}, sys, state, simTime, h, independentEvents, dependentEvents, conditionEvents);
+            stepWithEvents(BackwardsEuler{}, sys, state, simTime, h, independentEvents, dependentEvents, conditionEvents);
             steps++;
         }
         if(steps >= 16 - 1)
@@ -168,8 +168,8 @@ int main()
         if(printTimer >= printFreq)
         {
 
-            log << simTime << ","
-                << state.first[0] << "\n";
+            //log << simTime << ","
+            //    << state.first[0] << "\n";
             
             printTimer = 0;
         }
@@ -184,7 +184,7 @@ int main()
     }
 
     AddReportEntry(report, "End Time", simTime);
-    AddReportEntry(report, "RK4", state.first[0]);
+    //AddReportEntry(report, "RK4", state.first[0]);
 
     report.close();
     PromoteTMP(rTitle);

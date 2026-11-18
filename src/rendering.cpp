@@ -48,6 +48,7 @@ std::string format_unit(double value, std::string unit)
     }
 }
 
+#if LSIM_DER
 Vec2 GetSpringEndpoint(const SpringInteraction& spring, const State& state, bool isA)
 {
     const std::size_t idx = isA ? spring.a : spring.b;
@@ -137,6 +138,7 @@ void DrawSprings(Renderer& renderer, const std::vector<SpringInteraction>& sprin
         DrawSpringShape(renderer, start, end, 5, 0.025f * static_cast<float>(spring.stiffness), 0.01f, color);
     }
 }
+#endif
 
 void DrawGauge(Renderer& renderer, Gauge& g)
 {

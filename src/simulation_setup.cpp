@@ -16,13 +16,13 @@ void InitializeSimulationSystem(
     (void)dependent;
     (void)conditions;
 
-    state = State{{1.0, 35000.0, 6000.0, 1.0, 8000.0, 1.0}, {0.0, 35000, 6000.0, 0.0, 8000.0, 0.0}};
+    state = State{0.0, 35000, 6000.0, 0.0, 8000.0, 0.0};
     data.tankIDs = {1,2,4};
     data.position = {{0,0}, {1.5,-0.5}, {1.5, 0.5}};
     data.connections.push_back({0,1});
     data.connections.push_back({0,2});
 
-    const SimulationAccel accel = [&](double, const std::vector<double>& y, const std::vector<double>& yp) {
+    const FunctionFormat diff = [&](double, const std::vector<double>& y, const std::vector<double>& yp) {
         std::vector<double> acc(y.size(), 0.0);
 
         //acc[data.tankIDs[0]] = y[0] - yp[data.tankIDs[0]];
@@ -50,5 +50,18 @@ void InitializeSimulationSystem(
         return acc;
     };
 
-    system = SimulationSystem{accel};
+    const FunctionFormat part = [&](double, const std::vector<double>& y, const std::vector<double>& yp) {
+        std::vector<double> acc(y.size(), 0.0);
+        return acc;
+    };
+
+    #if LSIM_DER
+
+    system = SimulationSystem{acc};
+
+    #else
+
+    system = SimulationSystem{diff, part};
+
+    #endif
 }

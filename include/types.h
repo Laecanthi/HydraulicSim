@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <vector>
+#include <stdexcept>
 
 template <typename T>
 struct Pair { T first; T second; };
@@ -21,7 +22,12 @@ struct SimulationData{
 #ifndef LSIM_STATE
 // 1: double
 // 2: std::vector<double>
-#define LSIM_STATE 2
+// 3: implicit std::vector<double>
+#define LSIM_STATE 3
+#endif
+
+#ifndef LSIM_DER // is the derivative distinct from the state?
+#define LSIM_DER false
 #endif
 
 //using State      = Pair<T>;   // (y, y')
@@ -76,4 +82,124 @@ inline State advance(State s, Derivative d) {
     }
     return s;
 }
+#endif
+
+#if LSIM_STATE == 3 // implicit std::vector<double>
+
+// only stores y, not y'
+// meant for implicit solver use
+// ex: dy/dt = -y^3
+// instead of inputting the acceleration function, the "velocity" function should be inputted
+
+using State = std::vector<double>;
+
+inline State operator+(State a, State b)
+{
+    std::size_t max = a.size();
+    if(max != b.size()) throw std::invalid_argument("[LSIM]: Size mismatch");
+
+    for(std::size_t i = 0; i < max; ++i)
+    {
+        a[i] += b[i];
+    }
+
+    return a;
+}
+
+inline State operator-(State a, State b)
+{
+    std::size_t max = a.size();
+    if(max != b.size()) throw std::invalid_argument("[LSIM]: Size mismatch");
+
+    for(std::size_t i = 0; i < max; ++i)
+    {
+        a[i] += b[i];
+    }
+
+    return a;
+}
+
+inline State operator*(State a, State b)
+{
+    std::size_t max = a.size();
+    if(max != b.size()) throw std::invalid_argument("[LSIM]: Size mismatch");
+
+    for(std::size_t i = 0; i < max; ++i)
+    {
+        a[i] *= b[i];
+    }
+
+    return a;
+}
+
+inline State operator/(State a, State b)
+{
+    std::size_t max = a.size();
+    if(max != b.size()) throw std::invalid_argument("[LSIM]: Size mismatch");
+
+    for(std::size_t i = 0; i < max; ++i)
+    {
+        a[i] /= b[i];
+    }
+
+    return a;
+}
+
+inline State operator+(State s, double d)
+{
+
+    for(std::size_t i = 0; i < s.size(); ++i)
+    {
+        s[i] += d;
+    }
+
+    return s;
+}
+
+inline State operator-(State s, double d)
+{
+
+    for(std::size_t i = 0; i < s.size(); ++i)
+    {
+        s[i] -= d;
+    }
+
+    return s;
+}
+
+inline State operator*(State s, double d)
+{
+
+    for(std::size_t i = 0; i < s.size(); ++i)
+    {
+        s[i] *= d;
+    }
+
+    return s;
+}
+
+inline State operator/(State s, double d)
+{
+
+    for(std::size_t i = 0; i < s.size(); ++i)
+    {
+        s[i] /= d;
+    }
+
+    return s;
+}
+
+inline State& operator+=(State& a, State b)
+{
+    std::size_t max = a.size();
+    if(max != b.size()) throw std::invalid_argument("[LSIM]: Size mismatch");
+
+    for(std::size_t i = 0; i < max; ++i)
+    {
+        a[i] += b[i];
+    }
+
+    return a;
+}
+
 #endif

@@ -9,7 +9,7 @@ void run(const Integrator& integ, F& system, State s, double t, double tEnd, dou
         s = integ.step(system, t, s, h);
         t += h;
     }
-    std::printf("t=%.3f  y=%.6f  y'=%.6f\n", t, s.first, s.second);
+    //std::printf("t=%.3f  y=%.6f  y'=%.6f\n", t, s.first, s.second);
 }
 
 template <class Integrator, FirstOrderSystem F>
@@ -171,7 +171,7 @@ void stepWithDependentEvents(
     }
 }
 
-template <class Integrator, class System>
+template <class Integrator, FirstOrderSystem System>
 void stepWithIndependentEvents(
     const Integrator& integ,
     System& system,
@@ -209,7 +209,7 @@ void stepWithIndependentEvents(
     }
 }
 
-template <class Integrator, FirstOrderSystem F>
+template <class Integrator, class F>
 void stepWithEvents(
     const Integrator& integ,
     F& system,

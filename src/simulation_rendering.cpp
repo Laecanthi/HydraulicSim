@@ -34,7 +34,7 @@ void DrawSimulationScene(
                 5,
                 0,
                 50000,
-                state.second[id]
+                state[id]
             }
         );
     }

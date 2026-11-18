@@ -2,12 +2,21 @@
 #include <concepts>
 #include "types.h"
 
+#if LSIM_DER
 template <class F>
 concept FirstOrderSystem = requires(F f, double t, const State& s) {
     { f(t, s) } -> std::convertible_to<Derivative>;
 };
+#else
+template <class F>
+concept FirstOrderSystem = requires(F f, double t, const State& s) {
+    { f(t, s) } -> std::convertible_to<State>;
+};
+#endif
 
+#if LSIM_DER
 template <class A>
+#endif
 #if LSIM_STATE == 1 // double
 struct SecondOrder {
     A accel;  // callable: double(double t, double y, double y')
@@ -34,4 +43,6 @@ struct SecondOrder {
     }
 };
 #endif
+#if LSIM_DER
 template <class A> SecondOrder(A) -> SecondOrder<A>;
+#endif
