@@ -175,6 +175,7 @@ template <class Integrator, FirstOrderSystem System>
 void stepWithIndependentEvents(
     const Integrator& integ,
     System& system,
+    SimulationData& d,
     State& s,
     double& t,
     double h,
@@ -197,7 +198,7 @@ void stepWithIndependentEvents(
         }
 
         //AddReportEntry(report, next.title, eventTime);
-        next.effect(s);      // apply the event
+        next.effect(s, d);      // apply the event
         events.erase(events.begin()); // remove processed event
         t = eventTime;
         remaining -= beforeEvent;
@@ -213,6 +214,7 @@ template <class Integrator, class F>
 void stepWithEvents(
     const Integrator& integ,
     F& system,
+    SimulationData& d,
     State& s,
     double& t,
     double h,
@@ -337,7 +339,7 @@ void stepWithEvents(
             if (!independent.empty() && independent.front().value == t)
             {
                 auto next = independent.front();
-                next.effect(s);
+                next.effect(s, d);
                 independent.erase(independent.begin());
             }
             continue;

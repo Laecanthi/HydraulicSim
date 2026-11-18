@@ -13,7 +13,7 @@ using SimulationAccel = std::function<std::vector<double>(double, const std::vec
 using SimulationSystem = SecondOrder<SimulationAccel>;
 #else
 
-using FunctionFormat = std::function<std::vector<double>(double, const std::vector<double>&, const std::vector<double>&)>;
+using FunctionFormat = std::function<State(double, const State&)>;
 
 struct SimulationSystem
 {

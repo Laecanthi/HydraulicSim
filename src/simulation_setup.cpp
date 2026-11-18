@@ -2,7 +2,10 @@
 
 #include <vector>
 
-const double RHO = 1000;
+const double RHO = 870;
+const double PIPE_AREA = 0.001963;
+const double CD = 0.62;
+const double BULK = 1.4 * 1E+9; // 1.4 GPa
 
 void InitializeSimulationSystem(
     SimulationSystem& system,
@@ -16,43 +19,81 @@ void InitializeSimulationSystem(
     (void)dependent;
     (void)conditions;
 
-    state = State{0.0, 35000, 6000.0, 0.0, 8000.0, 0.0};
-    data.tankIDs = {1,2,4};
-    data.position = {{0,0}, {1.5,-0.5}, {1.5, 0.5}};
+    state = State{0.05, 0.002, 0.004};
+    data.tankIDs = {0, 1, 2};
+    data.position = {{0,0}, {1.5,-0.5}, {1.5,0.5}};
     data.connections.push_back({0,1});
-    data.connections.push_back({0,2});
 
-    const FunctionFormat diff = [&](double, const std::vector<double>& y, const std::vector<double>& yp) {
-        std::vector<double> acc(y.size(), 0.0);
-
-        //acc[data.tankIDs[0]] = y[0] - yp[data.tankIDs[0]];
-
-        /*for(Pair con : data.connections)
+    independent.push_back(
         {
-            int aid = data.tankIDs[con.first];
-            int bid = data.tankIDs[con.second];
+            "Valve Open",
+            2.5,
+            [&](State& s, SimulationData& d)
+            {
+                d.connections.push_back({0,2});
+            }
+        }
+    );
 
-            double deltaP = y[bid] - y[aid];
-
-            double driving = deltaP / (RHO * 1.5);
-            double friction = (0.02, std::abs(yp[aid]) * yp[aid]) / (2.0 * 0.025);
-
-            acc[aid] += driving - friction;
-            acc[bid] -= driving - friction;
-        }*/
-
-        acc[0] = (yp[data.tankIDs[1]] - yp[data.tankIDs[2]]) * 0.0025;
-        acc[0] -= 9.8;
-        acc[0] -= yp[0] * 0.9999;
-        acc[data.tankIDs[1]] = yp[data.tankIDs[1]] * -yp[0] / 2;
-        acc[data.tankIDs[2]] = yp[data.tankIDs[2]] * yp[0];
-
-        return acc;
+    std::function<double(double)> getPressure = [&](double V)
+    {
+        return V * 1000000;
     };
 
-    const FunctionFormat part = [&](double, const std::vector<double>& y, const std::vector<double>& yp) {
-        std::vector<double> acc(y.size(), 0.0);
-        return acc;
+    std::function<double(double, double)> getQ = [getPressure](double a, double b)
+    {
+        double p1 = getPressure(a);
+        double p2 = getPressure(b);
+
+        double Q = CD * PIPE_AREA * std::sqrt(2.0 * std::abs(p1 - p2) / RHO);
+
+        double flow_direction = (p1 - p2 > 0) ? 1.0 : -1.0;
+
+        return flow_direction * Q; // Q is from a to b, positive means into b, negative means into a
+    };
+
+    std::function<double(double, double)> getQPrime = [getPressure](double a, double b)
+    {
+        double p1 = getPressure(a);
+        double p2 = getPressure(b);
+
+        double deltaP = std::abs(p1 - p2);
+
+        double Q = (CD * PIPE_AREA * deltaP) / (2.0 * std::sqrt(2.0 * deltaP / RHO) * RHO);
+
+        double flow_direction = (p1 - p2 > 0) ? 1.0 : -1.0;
+
+        return flow_direction * Q; // Q is from a to b, positive means into b, negative means into a
+    };
+
+    const FunctionFormat diff = [&data, getQ](double t, const State& y) {
+        State a(y.size(), 0.0);
+
+        for(std::size_t i = 0; i < data.connections.size(); ++i)
+        {
+            Pair con = data.connections[i];
+            double Q = getQ(y[con.first], y[con.second]);
+
+            a[con.first] -= Q;
+            a[con.second] += Q;
+        }
+
+        return a;
+    };
+
+    const FunctionFormat part = [&data, getQPrime](double t, const State& y) {
+        State a(y.size(), 0.0);
+
+        for(std::size_t i = 0; i < data.connections.size(); ++i)
+        {
+            Pair con = data.connections[i];
+            double Q = getQPrime(y[con.first], y[con.second]);
+
+            a[con.first] -= Q;
+            a[con.second] += Q;
+        }
+        
+        return a;
     };
 
     #if LSIM_DER

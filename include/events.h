@@ -11,7 +11,7 @@ struct IndEvent
     std::string title;
 
     double value;
-    std::function<void(State& s)> effect;
+    std::function<void(State& s, SimulationData& d)> effect;
 };
 
 extern std::vector<IndEvent> independentEvents;

@@ -38,12 +38,30 @@ struct BackwardsEuler {
 
         State next = s;
 
-        /*for (int i = 0; i < 64; ++i)
+        //std::printf("Begin: %.4f\n", s[0]);
+
+        for (int i = 0; i < 64; ++i)
         {
-            State G = next - s - h * sys.diff(t+h, next);
+            State G = (next - s) - (sys.diff(t+h, next) * h);
             
-            State dG = 1.0 - h * sys.part(t+h, next);
-        }*/
+            State dG = (sys.part(t+h, next) * -h) + 1.0;
+
+            State delta_y = G / dG;
+            next += delta_y * -1.0;
+
+            double maxG = 0.0;
+
+            for(std::size_t j = 0; j < G.size(); ++j)
+            {
+                maxG = std::max(maxG, G[j]);
+            }
+
+            if(maxG < 1E-9) break;
+
+            //std::printf("%i: %.4f\n", i, next[0]);
+        }
+
+        //exit(0);
 
         return next;
     }

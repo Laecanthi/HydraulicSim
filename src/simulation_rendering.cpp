@@ -34,7 +34,7 @@ void DrawSimulationScene(
                 5,
                 0,
                 50000,
-                state[id]
+                state[id] * 1000000
             }
         );
     }
@@ -42,6 +42,7 @@ void DrawSimulationScene(
     //DrawPipe(renderer, 0.15f, 0.25f, {1,1.5f}, 0, {3,2.5f}, -LGDL::PI, {{2,1}, {2,2}});
     DrawPipe(renderer, 0.1f, 0.1f, {0.5,0.15}, 0, {1,0.5}, -LGDL::PI, {{0.75,0.15},{0.75,0.5}});
     DrawPipe(renderer, 0.1f, 0.1f, {0.5,-0.15}, 0, {1,-0.5}, -LGDL::PI, {{0.75,-0.15},{0.75,-0.5}});
+    //DrawPipe(renderer, 0.1f, 0.1f, {0.5f,0}, 0, {1,0}, -LGDL::PI, {});
     //renderer.DrawRect({1,static_cast<float>(state.first[0]) + 1}, {1, 0.25f}, {0.5, 0.5, 0.5, 1});
 
     for(Gauge gauge : gauges)

@@ -133,7 +133,7 @@ int main()
         int steps = 0;
         while(simTime < time && steps < 16)
         {
-            stepWithEvents(BackwardsEuler{}, sys, state, simTime, h, independentEvents, dependentEvents, conditionEvents);
+            stepWithEvents(BackwardsEuler{}, sys, data, state, simTime, h, independentEvents, dependentEvents, conditionEvents);
             steps++;
         }
         if(steps >= 16 - 1)

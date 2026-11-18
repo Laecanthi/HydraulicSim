@@ -113,7 +113,7 @@ inline State operator-(State a, State b)
 
     for(std::size_t i = 0; i < max; ++i)
     {
-        a[i] += b[i];
+        a[i] -= b[i];
     }
 
     return a;
