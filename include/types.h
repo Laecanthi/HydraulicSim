@@ -17,6 +17,7 @@ struct SimulationData{
     std::vector<int> tankIDs;
     std::vector<Pair<double>> position;
     std::vector<Pair<int>> connections;
+    std::vector<double> CD;
 };
 
 #ifndef LSIM_STATE
