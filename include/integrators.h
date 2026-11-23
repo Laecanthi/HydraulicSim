@@ -26,7 +26,7 @@ struct RK4 {
 
 // implicit
 
-struct BackwardsEuler {
+struct BackwardsEulerSingleAnalytical {
     template <class T>
     // f is the differential (ex. dy/dt = -y^3)
     // d is the partial derivative with respect to the state (ex. dy^2/d^2t = -3y^2)
@@ -40,8 +40,16 @@ struct BackwardsEuler {
 
         //std::printf("Begin: %.4f\n", s[0]);
 
-        for (int i = 0; i < 64; ++i)
+        
+
+        double errorMaxG;
+
+        for (int i = 0; i < 256; ++i)
         {
+
+            std::printf("%.4f, %.4f, %.4f\n", next[2], next[4], next[6]);
+
+            
             State G = (next - s) - (sys.diff(t+h, next) * h);
             
             State dG = (sys.part(t+h, next) * -h) + 1.0;
@@ -56,13 +64,105 @@ struct BackwardsEuler {
                 maxG = std::max(maxG, G[j]);
             }
 
-            if(maxG < 1E-9) break;
+            if(maxG < 1E-9)
+            {
+                //std::printf("Exited with %.4f\n", maxG);
+                return next;
+            }
+
+            errorMaxG = maxG;
 
             //std::printf("%i: %.4f\n", i, next[0]);
         }
 
+        //std::printf("Reached max iterations: %.8f\n", errorMaxG);
+
+        std::printf("%.4f, %.4f, %.4f\n", next[2], next[4], next[6]);
+
         //exit(0);
 
         return next;
+    }
+};
+
+struct BackwardsEuler {
+    using Mat = std::vector<std::vector<double>>; // Mat[row][col]
+
+    // Column j of J = (f(y + eps*e_j) - f(y)) / eps
+    template <class T> // System: has func that takes in t and the state with the () operator
+    static Mat numericJacobian(T& sys, double t, const State& y, const State& f0) {
+        const std::size_t n = y.size();
+        Mat J(n, std::vector<double>(n, 0.0));
+        const double sqrtEps = std::sqrt(2.2e-16);
+
+        State yp = y;
+        for (std::size_t j = 0; j < n; ++j) {
+            double eps = sqrtEps * std::max(1.0, std::abs(y[j]));
+            yp[j] = y[j] + eps;
+            eps = yp[j] - y[j];                 // step actually taken after rounding
+
+            State fp = sys(t, yp);
+            for (std::size_t i = 0; i < n; ++i)
+                J[i][j] = (fp[i] - f0[i]) / eps;
+
+            yp[j] = y[j];                       // restore
+        }
+        return J;
+    }
+
+    // Solve A x = b, Gaussian elimination with partial pivoting (A, b by value)
+    static std::vector<double> solve(Mat A, std::vector<double> b) {
+        const std::size_t n = b.size();
+        for (std::size_t k = 0; k < n; ++k) {
+            std::size_t piv = k;
+            for (std::size_t i = k + 1; i < n; ++i)
+                if (std::abs(A[i][k]) > std::abs(A[piv][k])) piv = i;
+            std::swap(A[k], A[piv]);
+            std::swap(b[k], b[piv]);
+
+            for (std::size_t i = k + 1; i < n; ++i) {
+                double m = A[i][k] / A[k][k];   // A[k][k] ~ 0 means singular
+                for (std::size_t j = k; j < n; ++j) A[i][j] -= m * A[k][j];
+                b[i] -= m * b[k];
+            }
+        }
+        std::vector<double> x(n);
+        for (std::size_t i = n; i-- > 0;) {
+            double sum = b[i];
+            for (std::size_t j = i + 1; j < n; ++j) sum -= A[i][j] * x[j];
+            x[i] = sum / A[i][i];
+        }
+        return x;
+    }
+
+    template <class T> // System: has func that takes in t and the state with the () operator
+    State step(T& sys, double t, const State& s, double h) const {
+        State next = s;
+        const std::size_t n = s.size();
+
+        for (int iter = 0; iter < 64; ++iter) {
+            State f = sys(t + h, next);
+
+            // Residual G = next - s - h*f(next), and its max magnitude
+            std::vector<double> G(n);
+            double maxG = 0.0;
+            for (std::size_t i = 0; i < n; ++i) {
+                G[i] = next[i] - s[i] - h * f[i];
+                maxG = std::max(maxG, std::abs(G[i]));
+            }
+            if (maxG < 1e-9) return next;
+
+            // Newton matrix M = I - h*J
+            Mat M = numericJacobian(sys, t + h, next, f);
+            for (std::size_t i = 0; i < n; ++i)
+                for (std::size_t j = 0; j < n; ++j)
+                    M[i][j] = (i == j ? 1.0 : 0.0) - h * M[i][j];
+
+            // Solve M * delta = -G, then update
+            for (double& g : G) g = -g;
+            std::vector<double> delta = solve(M, G);
+            for (std::size_t i = 0; i < n; ++i) next[i] += delta[i];
+        }
+        return next; // didn't converge; you may want to flag this
     }
 };

@@ -15,11 +15,8 @@ using SimulationSystem = SecondOrder<SimulationAccel>;
 
 using FunctionFormat = std::function<State(double, const State&)>;
 
-struct SimulationSystem
-{
-    FunctionFormat diff;
-    FunctionFormat part;
-};
+using SimulationSystem = FunctionFormat;
+
 #endif
 
 void InitializeSimulationSystem(

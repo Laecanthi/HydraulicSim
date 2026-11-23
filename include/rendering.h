@@ -11,6 +11,7 @@ using namespace LGDL;
 struct Gauge
 {
     std::string title;
+    std::string unit;
     Vec2 pos;
     float size;
     int major;

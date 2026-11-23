@@ -190,7 +190,7 @@ void DrawGauge(Renderer& renderer, Gauge& g)
 void DrawGaugeLabel(Renderer& renderer, Font font, Gauge& g)
 {
     renderer.Write(g.title, g.pos - Vec2(0, 0.75f * g.size), 0.15f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 21);
-    renderer.Write(format_unit(g.value, "Pa"), g.pos - Vec2(0, 0.8f * g.size), 0.1f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 23);
+    renderer.Write(format_unit(g.value, g.unit), g.pos - Vec2(0, 0.8f * g.size), 0.1f * g.size, font, {0.1f, 0.1f, 0.1f, 1}, 23);
 
     float angleStep = PI * 1.5f / (float)(g.major - 1);
     double valueStep = (g.max - g.min) / (double)(g.major - 1);

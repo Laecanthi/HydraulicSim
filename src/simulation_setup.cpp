@@ -1,10 +1,11 @@
 #include "../include/simulation_setup.h"
 
 #include <vector>
+#include <exception>
 
 const double RHO = 870;
 const double PIPE_AREA = 0.001963;
-const double BULK = 1.4 * 1E+9; // 1.4 GPa
+const double BULK = 1.4E+9; // 1.4 GPa
 
 void InitializeSimulationSystem(
     SimulationSystem& system,
@@ -18,8 +19,8 @@ void InitializeSimulationSystem(
     (void)dependent;
     (void)conditions;
 
-    state = State{0.00, 0.05, 0.002, 0.004};
-    data.tankIDs = {1, 2, 3};
+    state = State{0.50, 0.00, 0.00201, 0.002, 0.002, 0.002, 0.002, 0.002};
+    data.tankIDs = {2, 4, 6};
     data.position = {{0,0}, {1.5,-0.5}, {1.5,0.5}};
     data.connections.push_back({0,1});
     data.connections.push_back({0,2});
@@ -27,19 +28,8 @@ void InitializeSimulationSystem(
 
     independent.push_back(
         {
-            "Valve Half",
-            2.5,
-            [&](State& s, SimulationData& d)
-            {
-                data.CD[1] = 0.17;
-            }
-        }
-    );
-
-    independent.push_back(
-        {
             "Valve Open",
-            5,
+            10,
             [&](State& s, SimulationData& d)
             {
                 data.CD[1] = 0.62;
@@ -47,15 +37,17 @@ void InitializeSimulationSystem(
         }
     );
 
-    std::function<double(double)> getPressure = [&](double V)
+    std::function<double(double, double)> getPressure = [&](double initV, double finalV)
     {
-        return V * 1000000;
+        if(initV <= 0.0) throw std::invalid_argument("[LSIM]: invalid volume of fluid: " + std::to_string(initV));
+
+        return - BULK * (finalV - initV) / initV;
     };
 
-    std::function<double(double, double, double)> getQ = [getPressure](double a, double b, double CD)
+    std::function<double(double, double, double, double, double)> getQ = [getPressure](double a, double aV, double b, double bV, double CD)
     {
-        double p1 = getPressure(a);
-        double p2 = getPressure(b);
+        double p1 = getPressure(a, aV);
+        double p2 = getPressure(b, bV);
 
         double Q = CD * PIPE_AREA * std::sqrt(2.0 * std::abs(p1 - p2) / RHO);
 
@@ -64,47 +56,26 @@ void InitializeSimulationSystem(
         return flow_direction * Q; // Q is from a to b, positive means into b, negative means into a
     };
 
-    std::function<double(double, double, double)> getQPrime = [getPressure](double a, double b, double CD)
-    {
-        double p1 = getPressure(a);
-        double p2 = getPressure(b);
-
-        double deltaP = std::abs(p1 - p2);
-
-        double Q = (CD * PIPE_AREA * deltaP) / (2.0 * std::sqrt(2.0 * deltaP / RHO) * RHO);
-
-        double flow_direction = (p1 - p2 > 0) ? 1.0 : -1.0;
-
-        return flow_direction * Q; // Q is from a to b, positive means into b, negative means into a
-    };
-
-    const FunctionFormat diff = [&data, getQ](double t, const State& y) {
+    const FunctionFormat diff = [&data, getQ, getPressure](double t, const State& y) {
         State a(y.size(), 0.0);
 
+        // change in position is velocity
+        a[0] = y[1];
+        // change in velocity is blah
+        //a[1] = 
+
+        // calculating pressure in tanks
         for(std::size_t i = 0; i < data.connections.size(); ++i)
         {
             Pair con = data.connections[i];
-            double Q = getQ(y[data.tankIDs[con.first]], y[data.tankIDs[con.second]], data.CD[i]);
+            int aID = data.tankIDs[con.first];
+            int bID = data.tankIDs[con.second];
+            double Q = getQ(y[aID], y[aID + 1], y[bID], y[bID + 1], data.CD[i]);
 
             a[data.tankIDs[con.first]] -= Q;
             a[data.tankIDs[con.second]] += Q;
         }
 
-        return a;
-    };
-
-    const FunctionFormat part = [&data, getQPrime](double t, const State& y) {
-        State a(y.size(), 0.0);
-
-        for(std::size_t i = 0; i < data.connections.size(); ++i)
-        {
-            Pair con = data.connections[i];
-            double Q = getQPrime(y[data.tankIDs[con.first]], y[data.tankIDs[con.second]], data.CD[i]);
-
-            a[data.tankIDs[con.first]] -= Q;
-            a[data.tankIDs[con.second]] += Q;
-        }
-        
         return a;
     };
 
@@ -114,7 +85,7 @@ void InitializeSimulationSystem(
 
     #else
 
-    system = SimulationSystem{diff, part};
+    system = diff;
 
     #endif
 }

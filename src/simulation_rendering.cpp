@@ -17,6 +17,11 @@ void DrawSimulationScene(
     //DrawSprings(renderer, springs, state);
 
     std::vector<Gauge> gauges;
+
+    std::function<float(float, float)> getPressure = [&](float initV, float finalV)
+    {
+        return - 1.4E+9f * (finalV - initV) / initV;
+    };
     
     for(int i = 0; i < data.tankIDs.size(); ++i)
     {
@@ -28,13 +33,14 @@ void DrawSimulationScene(
         gauges.push_back(
             Gauge{
                 std::format("tank {}", id),
+                "Bar",
                 {static_cast<float>(data.position[i].first), static_cast<float>(data.position[i].second)},
                 0.4f,
                 5,
                 5,
                 0,
-                50000,
-                state[id] * 1000000
+                100,
+                getPressure(state[id], state[id+1]) / 1E+5
             }
         );
     }
@@ -44,6 +50,8 @@ void DrawSimulationScene(
     DrawPipe(renderer, 0.1f, 0.1f, {0.5,-0.15}, 0, {1,-0.5}, -LGDL::PI, {{0.75,-0.15},{0.75,-0.5}});
     //DrawPipe(renderer, 0.1f, 0.1f, {0.5f,0}, 0, {1,0}, -LGDL::PI, {});
     //renderer.DrawRect({1,static_cast<float>(state.first[0]) + 1}, {1, 0.25f}, {0.5, 0.5, 0.5, 1});
+    renderer.DrawRect({1,static_cast<float>(state[0]) + 1}, {1, 0.25f}, {0.5f, 0.5f, 0.5f, 1});
+    renderer.DrawLine({1.5f, 1}, {1.5f, static_cast<float>(state[0]) + 1}, 0.25f, {0.25f, 0.25f, 0.25f, 1});
 
     for(Gauge gauge : gauges)
     {
