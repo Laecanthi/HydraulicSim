@@ -217,7 +217,7 @@ void DrawGaugeLabel(Renderer& renderer, Font font, Gauge& g)
 
         position += g.pos;
 
-        renderer.Write(format_unit(v, "Pa"), position,
+        renderer.Write(format_unit(v, g.unit), position,
                        0.1f * g.size,
                        font, {0.1f, 0.1f, 0.1f, 1},
                        anchor

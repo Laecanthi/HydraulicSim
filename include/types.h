@@ -13,8 +13,17 @@ enum Direction
     Both      // going in either direction
 };
 
+enum Unit {
+    meters,
+    square_meters,
+    cubic_meters,
+    seconds,
+    meters_per_second
+};
+
 struct SimulationData{
     std::vector<int> tankIDs;
+    std::vector<double> volume;
     std::vector<Pair<double>> position;
     std::vector<Pair<int>> connections;
     std::vector<double> CD;

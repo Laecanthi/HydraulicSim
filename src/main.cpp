@@ -67,8 +67,8 @@ int main()
     glfwGetFramebufferSize(window, &width, &height);
 
     Camera camera{};
-    camera.position = {0.0f, 0.0f};
-    camera.zoom = 1.0f;
+    camera.position = {1.0f, 0.5f};
+    camera.zoom = 0.5f;
     camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 
     Screen screen{};
@@ -121,6 +121,8 @@ int main()
         double currentFrame = glfwGetTime();
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
+
+        //deltaTime *= 0.05;
 
         if(deltaTime > 0.035) // ~28 fps
         {

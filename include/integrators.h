@@ -1,6 +1,9 @@
 #pragma once
 
 #include "system.h"
+#include "simulation_setup.h"
+
+#include <stdexcept>
 
 #if LSIM_DER
 
@@ -85,6 +88,22 @@ struct BackwardsEulerSingleAnalytical {
     }
 };
 
+const double typicalValue[5] = {
+    0.1, // m
+    1e-3, // m^2
+    1e-3, // m^3
+    1.0, // s
+    1.0 // m/s
+};
+
+const double tolerance[5] = {
+    1e-9, // m
+    1e-9, // m^2
+    1e-11, // m^3
+    1e-6, // s
+    1e-6 // m/s
+};
+
 struct BackwardsEuler {
     using Mat = std::vector<std::vector<double>>; // Mat[row][col]
 
@@ -93,11 +112,10 @@ struct BackwardsEuler {
     static Mat numericJacobian(T& sys, double t, const State& y, const State& f0) {
         const std::size_t n = y.size();
         Mat J(n, std::vector<double>(n, 0.0));
-        const double sqrtEps = std::sqrt(2.2e-16);
 
         State yp = y;
         for (std::size_t j = 0; j < n; ++j) {
-            double eps = sqrtEps * std::max(1.0, std::abs(y[j]));
+            double eps = 1.5e-8 * std::max(std::abs(y[j]), typicalValue[STATE_UNITS[j]]);
             yp[j] = y[j] + eps;
             eps = yp[j] - y[j];                 // step actually taken after rounding
 
@@ -140,7 +158,9 @@ struct BackwardsEuler {
         State next = s;
         const std::size_t n = s.size();
 
-        for (int iter = 0; iter < 64; ++iter) {
+        double errorMaxG = 0.0;
+
+        for (int iter = 0; iter < 256; ++iter) {
             State f = sys(t + h, next);
 
             // Residual G = next - s - h*f(next), and its max magnitude
@@ -148,9 +168,12 @@ struct BackwardsEuler {
             double maxG = 0.0;
             for (std::size_t i = 0; i < n; ++i) {
                 G[i] = next[i] - s[i] - h * f[i];
-                maxG = std::max(maxG, std::abs(G[i]));
+                maxG = std::max(maxG, std::abs(G[i]) / tolerance[STATE_UNITS[i]]);
             }
-            if (maxG < 1e-9) return next;
+            if (maxG < 1) {
+                //std::printf("iterations: %i\n", iter);
+                return next;
+            }
 
             // Newton matrix M = I - h*J
             Mat M = numericJacobian(sys, t + h, next, f);
@@ -162,7 +185,14 @@ struct BackwardsEuler {
             for (double& g : G) g = -g;
             std::vector<double> delta = solve(M, G);
             for (std::size_t i = 0; i < n; ++i) next[i] += delta[i];
+
+            errorMaxG = maxG;
         }
-        return next; // didn't converge; you may want to flag this
+
+        throw std::runtime_error("[LSIM]: was not able to converge: " + std::to_string(errorMaxG));
+
+        //std::printf("[LSIM]: did not fully converge: %f\n", errorMaxG);
+
+        //return next; // didn't converge; you may want to flag this
     }
 };
