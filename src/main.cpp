@@ -36,6 +36,8 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
+    glfwWindowHint(GLFW_SAMPLES, 4);
+
     GLFWwindow* window = glfwCreateWindow(1280, 720, "HydraulicSim", nullptr, nullptr);
     if (!window)
     {
@@ -155,6 +157,8 @@ int main()
         renderer.BeginFrame(camera, screen);
 
         DrawSimulationScene(renderer, roboto, state, data);
+
+        renderer.SetState(0, 0);
 
         // normal stuff
 

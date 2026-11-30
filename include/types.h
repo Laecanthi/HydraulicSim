@@ -27,6 +27,8 @@ struct SimulationData{
     std::vector<Pair<double>> position;
     std::vector<Pair<int>> connections;
     std::vector<double> CD;
+    std::vector<double> valveOpening;
+    bool pumpOn;
 };
 
 #ifndef LSIM_STATE

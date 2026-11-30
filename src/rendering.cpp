@@ -307,3 +307,82 @@ void DrawPipe(Renderer& renderer, float diameter, float bendRadius, Vec2 startPo
     renderer.DrawLine(startPos, startPos + Polar(startAngle, diameter * 0.5f), diameter * 1.25f, {0.2f,0.2f,0.2f,1});
     renderer.DrawLine(endPos, endPos + Polar(endAngle, diameter * 0.5f), diameter * 1.25f, {0.2f,0.2f,0.2f,1});
 }
+
+void DrawValve(Renderer& renderer, float diameter, Vec2 pos, float angle, float value)
+{
+    const float radius = diameter / 2.0f;
+    renderer.DrawRect({pos, {diameter * 2.5f, diameter * 1.25f}, angle}, {0.2f, 0.2f, 0.2f, 1});
+    renderer.DrawRect({pos, {diameter * 2.0f, diameter * 1.25f}, angle}, {0.5f, 0.5f, 0.5f, 1});
+    renderer.DrawCircle(32, {pos, {diameter, diameter}, 0}, {0.5f,0.5f,0.5f,1});
+
+    renderer.DrawCircle(12, {pos, {radius * 0.2f, radius * 0.2f}, 0}, {0.8f, 0.8f, 0.8f, 1});
+
+    renderer.DrawLine(pos + Polar(angle, radius * 0.6f), pos + Polar(angle, radius * 1.4f), radius * 0.5f, {0.25f, 1, 0.25f, 0.5f});
+    renderer.DrawLine(pos - Polar(angle, radius * 0.6f), pos - Polar(angle, radius * 1.4f), radius * 0.5f, {0.25f, 1, 0.25f, 0.5f});
+
+    angle += PI / 2.0;
+
+    renderer.DrawLine(pos + Polar(angle, radius * 0.6f), pos + Polar(angle, radius * 1.4f), radius * 0.5f, {1, 0.25f, 0.25f, 0.5f});
+    renderer.DrawLine(pos - Polar(angle, radius * 0.6f), pos - Polar(angle, radius * 1.4f), radius * 0.5f, {1, 0.25f, 0.25f, 0.5f});
+
+    float valveAngle = angle + (value * PI / 2.0);
+
+    renderer.DrawLine(pos + Polar(valveAngle, radius * 0.5f), pos + Polar(valveAngle, radius * 1.5f), radius * 0.2f, {0.8f, 0.8f, 0.8f, 1});
+    renderer.DrawLine(pos - Polar(valveAngle, radius * 0.5f), pos - Polar(valveAngle, radius * 1.5f), radius * 0.2f, {0.8f, 0.8f, 0.8f, 1});
+}
+
+Vec2 Lerp(Vec2 a, Vec2 b, float t)
+{
+    return a * t + b * (1.0 - t);
+}
+
+Vec2 Bezier(std::vector<Vec2> points, float t)
+{
+    std::vector<Vec2> P;
+    std::size_t d = points.size() - 1;
+
+    for(int r = 1; r <= d; ++r)
+    {
+        for(int i = 0; i <= d - r; ++i)
+        {
+            P.push_back(Lerp(points[i], points[i+1], t));
+        }
+        points = P;
+        P.resize(0);
+    }
+
+    return points[0];
+}
+
+void DrawBezier(Renderer& renderer, float thickness, int segments, std::vector<Vec2> points, const Color& color)
+{
+
+    Vec2 last = Bezier(points, 0);
+
+    for(int i = 1; i <= segments; ++i)
+    {
+        float t = (float)i / (float)segments;
+
+        Vec2 newP = Bezier(points, t);
+
+        renderer.DrawLine(last, newP, thickness, color);
+
+        last = newP;
+    }
+}
+
+void DrawSpline(Renderer& renderer, float thickness, float tau, int segments, std::vector<Vec2> points, const Color& color)
+{
+    std::vector<Vec2> P;
+    P.push_back(points[0]);
+    P.insert(P.end(), points.begin(), points.end());
+    P.push_back(points[points.size() - 1]);
+
+    for(int i = 1; i + 2 < P.size(); ++i)
+    {
+        Vec2 C1 = P[i] + ( P[i+1] - P[i-1] ) / (6.0 * tau);
+        Vec2 C2 = P[i+1] - ( P[i+2] - P[i] ) / (6.0 * tau);
+
+        DrawBezier(renderer, thickness, segments, {P[i], C1, C2, P[i+1]}, color);
+    }
+}

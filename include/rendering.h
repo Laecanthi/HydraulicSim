@@ -38,3 +38,9 @@ void DrawSprings(Renderer& renderer, const std::vector<SpringInteraction>& sprin
 void DrawGauge(Renderer& renderer, Gauge& g);
 void DrawGaugeLabel(Renderer& renderer, Font font, Gauge& g);
 void DrawPipe(Renderer& renderer, float diameter, float bendRadius, Vec2 startPos, float startAngle, Vec2 endPos, float endAngle, std::vector<Vec2> bends);
+
+void DrawValve(Renderer& renderer, float diameter, Vec2 pos, float angle, float value);
+
+void DrawBezier(Renderer& renderer, float thickness, int segments, std::vector<Vec2> points, const Color& color);
+
+void DrawSpline(Renderer& renderer, float thickness, float tau, int segments, std::vector<Vec2> points, const Color& color);
