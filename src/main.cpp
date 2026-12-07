@@ -8,6 +8,7 @@
 #include <fstream>
 #include <string>
 #include <format>
+#include <random>
 #include "../include/integrators.h"
 #include "../include/data.h"
 #include "../include/events.h"
@@ -19,6 +20,9 @@
 #include "../include/simulation.h"
 #include "../include/simulation_setup.h"
 #include "../include/simulation_rendering.h"
+
+#include <LGDL/Shader.h>
+#include <algorithm>
 
 using namespace LGDL;
 
@@ -84,6 +88,26 @@ int main()
     renderer.renderTargets[5].instanceBatch.texture = robotoTexture;
     renderer.renderTargets[15].instanceBatch.texture = robotoTexture;
 
+    renderer.shaderPrograms.emplace(4, CreateShaderProgram(
+            "shaders/PrimitiveInstanceWorld.vert",
+            "shaders/external/Particle.frag",
+            {Uniform::View}
+        ));
+
+    renderer.shaderPrograms.emplace(5, CreateShaderProgram(
+            "shaders/PrimitiveScreen.vert",
+            "shaders/ExampleScreen.frag",
+            {Uniform::Texture0}
+    ));
+
+    FrameBuffer frameBuffer = renderer.CreateFrameBuffer(screen);
+
+    renderer.AddRenderTarget(1, 4, frameBuffer);
+
+    renderer.AddRenderTarget(2, 5);
+
+    renderer.renderTargets[2].instanceBatch.texture = frameBuffer.texture;
+
     // exporting setup
 
     std::ofstream log;
@@ -115,6 +139,17 @@ int main()
     double printTimer = 0;
 
     // events
+
+    std::random_device rd;
+
+    std::mt19937 gen(rd());
+
+    std::uniform_real_distribution<> distrib(0.0, 1.0);
+
+    std::vector<Vec2> particlePos;
+    std::vector<Vec2> particleVel;
+    std::vector<float> particleSize;
+    std::vector<float> particleOpacity;
 
     AddReportEntry(report, "h", h);
 
@@ -160,7 +195,70 @@ int main()
 
         renderer.SetState(0, 0);
 
+        //DrawSpline(renderer, 0.015f, 0.5f, 15, {{-0.95,1},{-1,1},{-1.05,1},{-3.95,2},{-4,2},{-4.05,2}}, {1,1,1,1});
+
         // normal stuff
+
+        renderer.SetState(1, 0);
+
+        particlePos.push_back({-1,1});
+        if(distrib(gen) < 0.3)
+        {
+            /*if(distrib(gen) < 0.4)
+            {
+                float flip = 1;
+                if(distrib(gen) < 0.5)
+                {
+                    flip = -1;
+                }
+                particleVel.push_back(Polar((distrib(gen) * 0.5f - PI/2.0)*flip, distrib(gen) * 1.0f + 0.5f));
+            }else{
+                particleVel.push_back(Polar(distrib(gen) * 0.3f - 0.15f, distrib(gen) * 1.5f + 1.0f));
+            }*/
+
+            particleVel.push_back(Polar(distrib(gen) * 0.3f - 0.15f, distrib(gen) * 0.5f + 2.0f));
+            particleOpacity.push_back(distrib(gen) * 0.05f + 0.1f);
+            particleSize.push_back(distrib(gen) * 0.1f + 0.2f);
+            
+        }else{
+            particleVel.push_back(Polar(distrib(gen) * 0.2f - 0.1f, distrib(gen) * 1.0f + 2.0f));
+            particleOpacity.push_back(distrib(gen) * 0.1f + 0.2f);
+            particleSize.push_back(distrib(gen) * 0.1f + 0.4f);
+        }
+
+        for(int i = 0; i < particlePos.size(); ++i)
+        {
+            particlePos[i] += particleVel[i] * 1.5f * deltaTime;
+            particleVel[i] = particleVel[i] * (1.0f - (0.5f * deltaTime));
+            particleSize[i] *= 1.0f + (0.35f * deltaTime);
+            particleSize[i] += 0.1f * deltaTime;
+            particleOpacity[i] *= 1.0f - (1.5f * deltaTime);
+            particleOpacity[i] -= 0.1f * deltaTime;
+            if(particleOpacity[i] <= 0)
+            {
+                particlePos.erase(particlePos.begin() + i);
+                particleVel.erase(particleVel.begin() + i);
+                particleOpacity.erase(particleOpacity.begin() + i);
+                particleSize.erase(particleSize.begin() + i);
+                --i;
+                continue;
+            }
+            renderer.AddInstance({particlePos[i] - Vec2(particleSize[i] / 2.0f, particleSize[i] / 2.0f), {particleSize[i], particleSize[i]}, 0}, {1,1,1,particleOpacity[i]});
+        }
+
+        if(particlePos.size() > 2000)
+        {
+            particlePos.erase(particlePos.begin());
+            particleVel.erase(particleVel.begin());
+            particleOpacity.erase(particleOpacity.begin());
+            particleSize.erase(particleSize.begin());
+        }
+
+        renderer.SetState(2, 0);
+
+        renderer.AddInstance({{-1, -1}, {2, 2}, 0}, {0,1,0,1});
+
+        //ahhh
 
         renderer.SetState(5, 0);
        
@@ -173,6 +271,7 @@ int main()
 
         if(printTimer >= printFreq)
         {
+            //std::printf("Particle count: %i\n", particleSize.size());
 
             //log << simTime << ","
             //    << state.first[0] << "\n";
