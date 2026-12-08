@@ -27,12 +27,12 @@ std::string format_compact(double value)
 
 std::string format_unit(double value, std::string unit)
 {
-    static const char* suffixes[] = { "p", "n", "micro", "m", "", "k", "M", "G", "T" };
+    static const char* suffixes[] = { "p", "n", "μ", "m", "", "k", "M", "G", "T" };
     // 4 lower than none, 4 higher than none
     
     if (value == 0) return "0.00" + unit;
     
-    // Determine the magnitude index (2 = micro, 3 = m, 4 = none, 5 = k, 6 = M, etc.)
+    // Determine the magnitude index (2 = μ, 3 = m, 4 = none, 5 = k, 6 = M, etc.)
     int i = 4 + std::max(-4, std::min(4, static_cast<int>(std::log10(std::abs(value)) / 3)));
     
     // Scale the number down to the appropriate suffix

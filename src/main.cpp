@@ -82,8 +82,11 @@ int main()
 
     LGDL::SetViewport(width, height);
 
-    Texture robotoTexture = LGDL::LoadTexture("fonts/Roboto/Roboto Bitmap.png");
-    Font roboto = LGDL::CreateFont("fonts/Roboto/Roboto Bitmap.json", robotoTexture);
+    Texture robotoTexture = LGDL::LoadTexture("fonts/Roboto/Roboto.png");
+    Font roboto = LGDL::CreateFont("fonts/Roboto/Roboto.json", robotoTexture);
+
+    Texture latinMMTex = LGDL::LoadTexture("fonts/LatinModernMath/LatinModernMath.png");
+    Font latinMM = LGDL::CreateFont("fonts/LatinModernMath/LatinModernMath.json", latinMMTex);
 
     renderer.renderTargets[5].instanceBatch.texture = robotoTexture;
     renderer.renderTargets[15].instanceBatch.texture = robotoTexture;
@@ -96,17 +99,16 @@ int main()
 
     renderer.shaderPrograms.emplace(5, CreateShaderProgram(
             "shaders/PrimitiveScreen.vert",
-            "shaders/ExampleScreen.frag",
-            {Uniform::Texture0}
+            "shaders/ExampleBlur.frag",
+            {Uniform::Screen, Uniform::Texture0}
     ));
 
     FrameBuffer frameBuffer = renderer.CreateFrameBuffer(screen);
-
     renderer.AddRenderTarget(1, 4, frameBuffer);
+    renderer.AddRenderTarget(2, 0, frameBuffer);
+    renderer.AddRenderTarget(3, 5);
+    renderer.renderTargets[3].instanceBatch.texture = frameBuffer.texture;
 
-    renderer.AddRenderTarget(2, 5);
-
-    renderer.renderTargets[2].instanceBatch.texture = frameBuffer.texture;
 
     // exporting setup
 
@@ -182,10 +184,18 @@ int main()
 
         glfwPollEvents();
 
+        int lastWidth = width;
+        int lastHeight = height;
+
         glfwGetFramebufferSize(window, &width, &height);
         camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
         screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
-        LGDL::SetViewport(width, height);
+
+        if(lastWidth != width || lastHeight != height)
+        {
+            LGDL::SetViewport(width, height);
+            renderer.UpdateFrameBuffer(frameBuffer, screen);
+        }
 
         UpdateCameraInput(deltaTime, camera, window, screen);
 
@@ -216,23 +226,27 @@ int main()
                 particleVel.push_back(Polar(distrib(gen) * 0.3f - 0.15f, distrib(gen) * 1.5f + 1.0f));
             }*/
 
-            particleVel.push_back(Polar(distrib(gen) * 0.3f - 0.15f, distrib(gen) * 0.5f + 2.0f));
-            particleOpacity.push_back(distrib(gen) * 0.05f + 0.1f);
+            particleVel.push_back(Polar(distrib(gen) * 0.2f - 0.1f, distrib(gen) * 0.75f + 2.0f));
+            particleOpacity.push_back(distrib(gen) * 0.1f + 0.3f);
             particleSize.push_back(distrib(gen) * 0.1f + 0.2f);
             
         }else{
-            particleVel.push_back(Polar(distrib(gen) * 0.2f - 0.1f, distrib(gen) * 1.0f + 2.0f));
-            particleOpacity.push_back(distrib(gen) * 0.1f + 0.2f);
+            particleVel.push_back(Polar(distrib(gen) * 0.1f - 0.05f, distrib(gen) * 1.5f + 2.0f));
+            particleOpacity.push_back(distrib(gen) * 0.2f + 0.4f);
             particleSize.push_back(distrib(gen) * 0.1f + 0.4f);
         }
 
         for(int i = 0; i < particlePos.size(); ++i)
         {
             particlePos[i] += particleVel[i] * 1.5f * deltaTime;
-            particleVel[i] = particleVel[i] * (1.0f - (0.5f * deltaTime));
+            particleVel[i] = particleVel[i] * (1.0f - (0.25f * deltaTime));
+            particleVel[i] += Vec2(0, 1) * deltaTime;
+            particleVel[i] += Vec2(cos(particlePos[i].x * 11.0), sin(particlePos[i].x * 17.0 + 1.0)) *
+                              Vec2(sin(particlePos[i].y * 17.0), cos(particlePos[i].y * 11.0 + 1.0)) *
+                              0.5 * deltaTime;
             particleSize[i] *= 1.0f + (0.35f * deltaTime);
             particleSize[i] += 0.1f * deltaTime;
-            particleOpacity[i] *= 1.0f - (1.5f * deltaTime);
+            particleOpacity[i] *= 1.0f - (0.75f * deltaTime);
             particleOpacity[i] -= 0.1f * deltaTime;
             if(particleOpacity[i] <= 0)
             {
@@ -243,7 +257,7 @@ int main()
                 --i;
                 continue;
             }
-            renderer.AddInstance({particlePos[i] - Vec2(particleSize[i] / 2.0f, particleSize[i] / 2.0f), {particleSize[i], particleSize[i]}, 0}, {1,1,1,particleOpacity[i]});
+            renderer.AddInstance({particlePos[i] - Vec2(particleSize[i] / 2.0f, particleSize[i] / 2.0f), {particleSize[i], particleSize[i]}, 0}, {1,1,1,particleOpacity[i] * 0.25f});
         }
 
         if(particlePos.size() > 2000)
@@ -255,10 +269,11 @@ int main()
         }
 
         renderer.SetState(2, 0);
+        renderer.DrawRect({{-1,-1}, {1,1}, 0}, {0.5, 0.5, 0.5, 1});
 
-        renderer.AddInstance({{-1, -1}, {2, 2}, 0}, {0,1,0,1});
 
-        //ahhh
+        renderer.SetState(3, 0);
+        renderer.AddInstance({{-1, -1}, {2, 2}, 0}, {1,1,1,1});
 
         renderer.SetState(5, 0);
        
