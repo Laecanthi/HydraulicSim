@@ -95,14 +95,17 @@ int main()
     renderer.shaderPrograms.emplace(4, CreateShaderProgram(
             "shaders/PrimitiveInstanceWorld.vert",
             "shaders/external/Particle.frag",
-            {Uniform::View}
-        ));
+            {"uView"}
+    ));
 
     renderer.shaderPrograms.emplace(5, CreateShaderProgram(
             "shaders/PrimitiveScreen.vert",
             "shaders/ExampleBlur.frag",
-            {Uniform::Screen, Uniform::Texture0}
+            {"uScreen", "uTexture0", "uDir"},
+            {0, 0, Vec2(0, 1)}
     ));
+
+    renderer.SetUniformValue(5, "uDir", Vec2{1, 0});
 
     FrameBuffer frameBuffer = renderer.CreateFrameBuffer(screen);
     renderer.AddRenderTarget(1, 4, frameBuffer);
@@ -198,8 +201,6 @@ int main()
             std::printf("Button 3!\n");
         }
     });
-
-    std::cout << "Button!\n";
 
     AddReportEntry(report, "h", h);
 
