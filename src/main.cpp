@@ -20,6 +20,7 @@
 #include "../include/simulation.h"
 #include "../include/simulation_setup.h"
 #include "../include/simulation_rendering.h"
+#include "../include/ui.h"
 
 #include <LGDL/Shader.h>
 #include <algorithm>
@@ -88,7 +89,7 @@ int main()
     Texture latinMMTex = LGDL::LoadTexture("fonts/LatinModernMath/LatinModernMath.png");
     Font latinMM = LGDL::CreateFont("fonts/LatinModernMath/LatinModernMath.json", latinMMTex);
 
-    renderer.renderTargets[5].instanceBatch.texture = robotoTexture;
+    renderer.renderTargets[5].instanceBatch.texture = latinMMTex;
     renderer.renderTargets[15].instanceBatch.texture = robotoTexture;
 
     renderer.shaderPrograms.emplace(4, CreateShaderProgram(
@@ -153,6 +154,53 @@ int main()
     std::vector<float> particleSize;
     std::vector<float> particleOpacity;
 
+    std::vector<Button> buttons;
+    int selectedButton;
+
+    buttons.push_back(
+    {
+        {100, 100},
+        {200, 100},
+        {0.7,0.7,0.7,1},
+
+        "Test Button",
+        16,
+        {0,0,0,1},
+        []() {
+            std::printf("Button 1!\n");
+        }
+    });
+
+    buttons.push_back(
+    {
+        {150, 100},
+        {100, 50},
+        {1,0.7,0.7,1},
+
+        "Button 2",
+        8,
+        {0,0,0,1},
+        []() {
+            std::printf("Button 2!\n");
+        }
+    });
+
+    buttons.push_back(
+    {
+        {300, 100},
+        {200, 50},
+        {0.7,0.7,0.7,1},
+
+        "Button 3",
+        8,
+        {0,0,0,1},
+        []() {
+            std::printf("Button 3!\n");
+        }
+    });
+
+    std::cout << "Button!\n";
+
     AddReportEntry(report, "h", h);
 
     while (!glfwWindowShouldClose(window))
@@ -206,7 +254,7 @@ int main()
 
         renderer.BeginFrame(camera, screen);
 
-        DrawSimulationScene(renderer, roboto, state, data);
+        DrawSimulationScene(renderer, latinMM, state, data);
 
         renderer.SetState(0, 0);
 
@@ -280,9 +328,21 @@ int main()
         renderer.SetState(3, 0);
         renderer.AddInstance({{-1, -1}, {2, 2}, 0}, {1,1,1,1});
 
-        renderer.SetState(5, 0);
+        renderer.SetState(10, 0);
+
+        selectedButton = -1;
+
+        for(int i = buttons.size() - 1; i >= 0; --i)
+        {
+            if(mousePos.x > buttons[i].pos.x && mousePos.y > buttons[i].pos.y &&
+                mousePos.x < buttons[i].pos.x + buttons[i].size.x && mousePos.y < buttons[i].pos.y + buttons[i].size.y)
+            {
+                selectedButton = i;
+                break;
+            }
+        }
        
-        // none
+        RenderButtons(renderer, roboto, buttons, selectedButton);
 
         renderer.SetState(15, 0);
 
