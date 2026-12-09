@@ -1,0 +1,1 @@
+This is a personal project which later may be expanded for more general usage.

@@ -199,6 +199,11 @@ int main()
 
         UpdateCameraInput(deltaTime, camera, window, screen);
 
+        double mouseX = 0.0;
+        double mouseY = 0.0;
+        glfwGetCursorPos(window, &mouseX, &mouseY);
+        Vec2 mousePos = {static_cast<float>(mouseX), static_cast<float>(screen.dimensions.y - mouseY)};
+
         renderer.BeginFrame(camera, screen);
 
         DrawSimulationScene(renderer, roboto, state, data);
@@ -283,6 +288,8 @@ int main()
 
         std::snprintf(fpsText, sizeof(fpsText), "%.1f", 1.0 / deltaTime);
         renderer.Write(fpsText, {0, 0}, 16, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
+
+        renderer.Write(std::format("{:.2f}, {:.2f}", mousePos.x, mousePos.y), mousePos, 16, roboto, {1,1,1,1}, 11);
 
         if(printTimer >= printFreq)
         {
