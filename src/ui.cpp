@@ -2,7 +2,7 @@
 
 void RenderButton(Renderer& r, Font& f, Button& b, bool selected)
 {
-    r.SetState(10, 0);
+    r.SetState(ID{10}, ID{0});
 
     Color c = b.color;
 
@@ -15,14 +15,14 @@ void RenderButton(Renderer& r, Font& f, Button& b, bool selected)
        
     r.DrawRect(b.pos, b.size, c);
 
-    r.SetState(15, 0);
+    r.SetState(ID{15}, ID{0});
 
     r.Write(b.text, b.pos + (b.size / 2), b.fontSize, f, b.fontColor, 22);
 }
 
 void RenderButtons(Renderer& r, Font& f, std::vector<Button>& btns, int selected)
 {
-    r.SetState(10, 0);
+    r.SetState(ID{10}, ID{0});
 
     for(std::size_t i = 0; i < btns.size(); ++i)
     {
@@ -40,7 +40,7 @@ void RenderButtons(Renderer& r, Font& f, std::vector<Button>& btns, int selected
         r.DrawRect(b.pos, b.size, c);
     }
 
-    r.SetState(15, 0);
+    r.SetState(ID{15}, ID{0});
 
     for(Button& b : btns)
     {

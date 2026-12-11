@@ -10,10 +10,10 @@ void DrawSimulationScene(
     const State& state,
     const SimulationData& data)
 {
-    renderer.SetState(0, 10);
+    renderer.SetState(ID{0}, ID{10});
     //renderer.DrawRect({-100.0f, -101.0f}, {200.0f, 100.0f}, {0.5f, 0.5f, 0.5f, 1.0f});
 
-    renderer.SetState(0, 5);
+    renderer.SetState(ID{0}, ID{5});
     //DrawSprings(renderer, springs, state);
 
     std::vector<Gauge> gauges;
@@ -84,7 +84,7 @@ void DrawSimulationScene(
         DrawGauge(renderer, gauge);
     }
 
-    renderer.SetState(5, 0);
+    renderer.SetState(ID{5}, ID{0});
 
     for(Gauge gauge : gauges)
     {

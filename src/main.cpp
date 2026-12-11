@@ -89,8 +89,8 @@ int main()
     Texture latinMMTex = LGDL::LoadTexture("fonts/LatinModernMath/LatinModernMath.png");
     Font latinMM = LGDL::CreateFont("fonts/LatinModernMath/LatinModernMath.json", latinMMTex);
 
-    renderer.renderTargets[5].instanceBatch.texture = latinMMTex;
-    renderer.renderTargets[15].instanceBatch.texture = robotoTexture;
+    renderer.renderTargets[ID{5}].instanceBatch.texture = latinMMTex;
+    renderer.renderTargets[ID{15}].instanceBatch.texture = robotoTexture;
 
     renderer.shaderPrograms.emplace(4, CreateShaderProgram(
             "shaders/PrimitiveInstanceWorld.vert",
@@ -105,13 +105,13 @@ int main()
             {0, 0, Vec2(0, 1)}
     ));
 
-    renderer.SetUniformValue(5, "uDir", Vec2{1, 0});
+    renderer.SetUniformValue(ID{5}, "uDir", Vec2{1, 0});
 
     FrameBuffer frameBuffer = renderer.CreateFrameBuffer(screen);
-    renderer.AddRenderTarget(1, 4, frameBuffer);
-    renderer.AddRenderTarget(2, 0, frameBuffer);
-    renderer.AddRenderTarget(3, 5);
-    renderer.renderTargets[3].instanceBatch.texture = frameBuffer.texture;
+    renderer.AddRenderTarget(ID{1}, ID{4}, frameBuffer);
+    renderer.AddRenderTarget(ID{2}, ID{0}, frameBuffer);
+    renderer.AddRenderTarget(ID{3}, ID{5});
+    renderer.renderTargets[ID{3}].instanceBatch.texture = frameBuffer.texture;
 
     //renderer.SortRenderTargets();
 
@@ -259,13 +259,13 @@ int main()
 
         DrawSimulationScene(renderer, latinMM, state, data);
 
-        renderer.SetState(0, 0);
+        renderer.SetState(ID{0}, ID{0});
 
         //DrawSpline(renderer, 0.015f, 0.5f, 15, {{-0.95,1},{-1,1},{-1.05,1},{-3.95,2},{-4,2},{-4.05,2}}, {1,1,1,1});
 
         // normal stuff
 
-        renderer.SetState(1, 0);
+        renderer.SetState(ID{1}, ID{0});
 
         particlePos.push_back({-1,1});
         if(distrib(gen) < 0.3)
@@ -324,14 +324,14 @@ int main()
             particleSize.erase(particleSize.begin());
         }
 
-        renderer.SetState(2, 0);
+        renderer.SetState(ID{2}, ID{0});
         renderer.DrawRect({{-1,-1}, {1,1}, 0}, {0.5, 0.5, 0.5, 1});
 
 
-        renderer.SetState(3, 0);
+        renderer.SetState(ID{3}, ID{0});
         renderer.AddInstance({{-1, -1}, {2, 2}, 0}, {1,1,1,1});
 
-        renderer.SetState(10, 0);
+        renderer.SetState(ID{10}, ID{0});
 
         selectedButton = -1;
 
@@ -347,7 +347,7 @@ int main()
        
         RenderButtons(renderer, roboto, buttons, selectedButton);
 
-        renderer.SetState(15, 0);
+        renderer.SetState(ID{15}, ID{0});
 
         std::snprintf(fpsText, sizeof(fpsText), "%.1f", 1.0 / deltaTime);
         renderer.Write(fpsText, {0, 0}, 16, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
@@ -364,7 +364,7 @@ int main()
             printTimer = 0;
         }
 
-        renderer.SetState(0, -5);
+        renderer.SetState(ID{0}, ID{-5});
 
         // background stuff
 
@@ -378,6 +378,8 @@ int main()
 
     report.close();
     PromoteTMP(rTitle);
+
+    // CLEAN UP LGDL HERE
 
 
     glfwDestroyWindow(window);
