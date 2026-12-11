@@ -245,7 +245,7 @@ void DrawPipe(Renderer& renderer, float diameter, float bendRadius, Vec2 startPo
 
     for(Vec2 bend : bends)
     {
-        float nextAngle = VDir(bend - pos);
+        float nextAngle = (bend - pos).Dir();
         Vec2 perpVec = Vec2(-sinf(nextAngle), cosf(nextAngle));
         //renderer.DrawLine(pos, bend, 0.015f, {1,0,0,1});
         //renderer.DrawLine(pos + perpVec * radius, bend + perpVec * radius, 0.015f, {0,0,1,1});
@@ -290,9 +290,9 @@ void DrawPipe(Renderer& renderer, float diameter, float bendRadius, Vec2 startPo
     {
         renderer.DrawLine(points[i], points[i+1], diameter, {0.5f,0.5f,0.5f,1});
 
-        float s = VDir(points[i+1] - points[i+2]);
+        float s = (points[i+1] - points[i+2]).Dir();
         last = points[i+3];
-        float e = VDir(last - points[i+2]);
+        float e = (last - points[i+2]).Dir();
 
         if(std::abs(e-s)>PI)
         {

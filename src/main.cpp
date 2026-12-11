@@ -113,6 +113,8 @@ int main()
     renderer.AddRenderTarget(3, 5);
     renderer.renderTargets[3].instanceBatch.texture = frameBuffer.texture;
 
+    //renderer.SortRenderTargets();
+
 
     // exporting setup
 
