@@ -51,10 +51,10 @@ int main()
         return 1;
     }
 
-    glfwSwapInterval(0);
-    glfwSetScrollCallback(window, CameraScrollCallback);
-
     glfwMakeContextCurrent(window);
+    
+    glfwSetScrollCallback(window, CameraScrollCallback);
+    glfwSwapInterval(0);
 
     if (!LGDL::Initialize((void*)glfwGetProcAddress))
     {
@@ -218,6 +218,7 @@ int main()
 
         if(deltaTime > 0.035) // ~28 fps
         {
+            //std::printf("spike: %.4f\n", deltaTime);
             deltaTime = 0.035;
         }
 
