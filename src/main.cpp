@@ -83,35 +83,37 @@ int main()
 
     LGDL::SetViewport(width, height);
 
-    Texture robotoTexture = LGDL::LoadTexture("fonts/Roboto/Roboto.png");
-    Font roboto = LGDL::CreateFont("fonts/Roboto/Roboto.json", robotoTexture);
+    renderer.CreateTexture(ID{0}, "fonts/Roboto/Roboto.png");
+    renderer.CreateTexture(ID{1}, "fonts/LatinModernMath/LatinModernMath.png");
 
-    Texture latinMMTex = LGDL::LoadTexture("fonts/LatinModernMath/LatinModernMath.png");
-    Font latinMM = LGDL::CreateFont("fonts/LatinModernMath/LatinModernMath.json", latinMMTex);
+    Font roboto = LGDL::CreateFont("fonts/Roboto/Roboto.json", renderer.GetTexture(ID{0}));
+    Font latinMM = LGDL::CreateFont("fonts/LatinModernMath/LatinModernMath.json", renderer.GetTexture(ID{1}));
 
-    renderer.renderTargets[ID{5}].instanceBatch.texture = latinMMTex;
-    renderer.renderTargets[ID{15}].instanceBatch.texture = robotoTexture;
+    renderer.AddTextureToInstanceBatch(ID{5}, ID{1});
+    renderer.AddTextureToInstanceBatch(ID{10}, ID{0});
 
-    renderer.shaderPrograms.emplace(4, CreateShaderProgram(
+    renderer.CreateShaderProgram(ID{4},
             "shaders/PrimitiveInstanceWorld.vert",
             "shaders/external/Particle.frag",
             {"uView"}
-    ));
+    );
 
-    renderer.shaderPrograms.emplace(5, CreateShaderProgram(
+    renderer.CreateShaderProgram(ID{5},
             "shaders/PrimitiveScreen.vert",
             "shaders/ExampleBlur.frag",
             {"uScreen", "uTexture0", "uDir"},
             {0, 0, Vec2(0, 1)}
-    ));
+    );
 
     renderer.SetUniformValue(ID{5}, "uDir", Vec2{1, 0});
 
-    FrameBuffer frameBuffer = renderer.CreateFrameBuffer(screen);
-    renderer.AddRenderTarget(ID{1}, ID{4}, frameBuffer);
-    renderer.AddRenderTarget(ID{2}, ID{0}, frameBuffer);
+
+
+    renderer.CreateFrameBuffer(ID{1}, ID{2}, screen);
+    renderer.AddRenderTarget(ID{1}, ID{4}, ID{1});
+    renderer.AddRenderTarget(ID{2}, ID{0}, ID{1});
     renderer.AddRenderTarget(ID{3}, ID{5});
-    renderer.renderTargets[ID{3}].instanceBatch.texture = frameBuffer.texture;
+    renderer.AddTextureToInstanceBatch(ID{3}, ID{2});
 
     //renderer.SortRenderTargets();
 
@@ -245,7 +247,7 @@ int main()
         if(lastWidth != width || lastHeight != height)
         {
             LGDL::SetViewport(width, height);
-            renderer.UpdateFrameBuffer(frameBuffer, screen);
+            renderer.UpdateFrameBuffer(ID{1}, screen);
         }
 
         UpdateCameraInput(deltaTime, camera, window, screen);
