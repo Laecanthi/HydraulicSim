@@ -27,23 +27,11 @@ std::ofstream report;
 
 int main()
 {
-    GLFWwindow* window;
-    Renderer renderer;
-    Camera camera;
-    Screen screen;
-
     int width = 1280;
     int height = 720;
 
-    {
-        InitData initData = Initialize(width, height);
-        if(!initData.success) return 1; // return on failure
-
-        window = std::move(initData.window);
-        renderer = std::move(initData.renderer);
-        camera = std::move(initData.camera);
-        screen = std::move(initData.screen);
-    } // free initData
+    auto [success, window, renderer, camera, screen] = Initialize({width, height, "HydraulicSim", false});
+    if(!success) return 1; // return on failure
 
     camera.position = Vec2{1.0f, 0.5f};
     camera.zoom = 0.5f;
