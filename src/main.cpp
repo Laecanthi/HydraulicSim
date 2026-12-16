@@ -67,7 +67,6 @@ int main()
     LGDL::SetResourcePath("assets");
 
     Renderer renderer;
-    renderer.Initialize();
 
     int width = 1280;
     int height = 720;
@@ -81,39 +80,23 @@ int main()
     Screen screen{};
     screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
 
+    renderer.Initialize(screen);
+
+    Font& roboto = renderer.GetFont(ID{0});
+    Font& latinMM = renderer.GetFont(ID{1});
+
     LGDL::SetViewport(width, height);
 
-    renderer.CreateTexture(ID{0}, "fonts/Roboto/Roboto.png");
-    renderer.CreateTexture(ID{1}, "fonts/LatinModernMath/LatinModernMath.png");
-
-    Font roboto = LGDL::CreateFont("fonts/Roboto/Roboto.json", renderer.GetTexture(ID{0}));
-    Font latinMM = LGDL::CreateFont("fonts/LatinModernMath/LatinModernMath.json", renderer.GetTexture(ID{1}));
-
-    renderer.AddTextureToInstanceBatch(ID{5}, ID{1});
-    renderer.AddTextureToInstanceBatch(ID{10}, ID{0});
-
-    renderer.CreateShaderProgram(ID{4},
+    renderer.CreateShaderProgram(ID{5},
             "shaders/PrimitiveInstanceWorld.vert",
             "shaders/external/Particle.frag",
             {"uView"}
     );
 
-    renderer.CreateShaderProgram(ID{5},
-            "shaders/PrimitiveScreen.vert",
-            "shaders/ExampleBlur.frag",
-            {"uScreen", "uTexture0", "uDir"},
-            {0, 0, Vec2(0, 1)}
-    );
+    renderer.SetUniformValue(ID{4}, "uDir", Vec2{1, 0});
 
-    renderer.SetUniformValue(ID{5}, "uDir", Vec2{1, 0});
-
-
-
-    renderer.CreateFrameBuffer(ID{1}, ID{2}, screen);
-    renderer.AddRenderTarget(ID{1}, ID{4}, ID{1});
-    renderer.AddRenderTarget(ID{2}, ID{0}, ID{1});
-    renderer.AddRenderTarget(ID{3}, ID{5});
-    renderer.AddTextureToInstanceBatch(ID{3}, ID{2});
+    renderer.AddRenderTarget(ID{1}, ID{5}, ID{1});
+    renderer.AddRenderTarget(ID{2}, ID{0}, ID{1}, ID{0});
 
     //renderer.SortRenderTargets();
 
@@ -329,10 +312,6 @@ int main()
 
         renderer.SetState(ID{2}, ID{0});
         renderer.DrawRect({{-1,-1}, {1,1}, 0}, {0.5, 0.5, 0.5, 1});
-
-
-        renderer.SetState(ID{3}, ID{0});
-        renderer.AddInstance({{-1, -1}, {2, 2}, 0}, {1,1,1,1});
 
         renderer.SetState(ID{10}, ID{0});
 
