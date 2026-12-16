@@ -1,5 +1,4 @@
-﻿#include <GLFW/glfw3.h>
-#include <LGDL/LGDL.h>
+﻿#include <LGDL/LGDL.h>
 
 #include <algorithm>
 #include <iostream>
@@ -22,84 +21,46 @@
 #include "../include/simulation_rendering.h"
 #include "../include/ui.h"
 
-#include <LGDL/Shader.h>
-#include <algorithm>
-
 using namespace LGDL;
 
 std::ofstream report;
 
 int main()
 {
-    if (!glfwInit())
-    {
-        std::cerr << "Failed to initialize GLFW." << std::endl;
-        return 1;
-    }
-
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-    glfwWindowHint(GLFW_SAMPLES, 4);
-
-    GLFWwindow* window = glfwCreateWindow(1280, 720, "HydraulicSim", nullptr, nullptr);
-    if (!window)
-    {
-        std::cerr << "Failed to create GLFW window." << std::endl;
-        glfwTerminate();
-        return 1;
-    }
-
-    glfwMakeContextCurrent(window);
-    
-    glfwSetScrollCallback(window, CameraScrollCallback);
-    glfwSwapInterval(0);
-
-    if (!LGDL::Initialize((void*)glfwGetProcAddress))
-    {
-        std::cerr << "Failed to initialize LGDL." << std::endl;
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return 1;
-    }
-
-    LGDL::SetResourcePath("assets");
-
+    GLFWwindow* window;
     Renderer renderer;
+    Camera camera;
+    Screen screen;
 
     int width = 1280;
     int height = 720;
-    glfwGetFramebufferSize(window, &width, &height);
 
-    Camera camera{};
-    camera.position = {1.0f, 0.5f};
+    {
+        InitData initData = Initialize(width, height);
+        if(!initData.success) return 1; // return on failure
+
+        window = std::move(initData.window);
+        renderer = std::move(initData.renderer);
+        camera = std::move(initData.camera);
+        screen = std::move(initData.screen);
+    } // free initData
+
+    camera.position = Vec2{1.0f, 0.5f};
     camera.zoom = 0.5f;
-    camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 
-    Screen screen{};
-    screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
-
-    renderer.Initialize(screen);
+    glfwSetScrollCallback(window, CameraScrollCallback);
 
     Font& roboto = renderer.GetFont(ID{0});
     Font& latinMM = renderer.GetFont(ID{1});
 
-    LGDL::SetViewport(width, height);
-
     renderer.CreateShaderProgram(ID{5},
-            "shaders/PrimitiveInstanceWorld.vert",
-            "shaders/external/Particle.frag",
+            "shaders/internal/PrimitiveInstanceWorld.vert",
+            "shaders/Particle.frag",
             {"uView"}
     );
 
-    renderer.SetUniformValue(ID{4}, "uDir", Vec2{1, 0});
-
     renderer.AddRenderTarget(ID{1}, ID{5}, ID{1});
     renderer.AddRenderTarget(ID{2}, ID{0}, ID{1}, ID{0});
-
-    //renderer.SortRenderTargets();
-
 
     // exporting setup
 
@@ -225,11 +186,11 @@ int main()
         int lastHeight = height;
 
         glfwGetFramebufferSize(window, &width, &height);
-        camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
-        screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
 
         if(lastWidth != width || lastHeight != height)
         {
+            camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
+            screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
             LGDL::SetViewport(width, height);
             renderer.UpdateFrameBuffer(ID{1}, screen);
         }
