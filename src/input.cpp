@@ -52,6 +52,11 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
             inputText.pop_back();
         }
     }
+
+    if(key == GLFW_KEY_ENTER && action == GLFW_PRESS)
+    {
+        inputText += "\n";
+    }
 }
 
 void CameraScrollCallback(GLFWwindow*, double, double yOffset)

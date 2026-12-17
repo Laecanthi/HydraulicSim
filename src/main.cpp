@@ -185,6 +185,7 @@ int main()
             screen.dimensions = {static_cast<float>(width), static_cast<float>(height)};
             LGDL::SetViewport(width, height);
             renderer.UpdateFrameBuffer(ID{1}, screen);
+            renderer.UpdateFrameBuffer(ID{2}, screen);
         }
 
         UpdateCameraInput(deltaTime, camera, window, screen);
@@ -287,7 +288,7 @@ int main()
         std::snprintf(fpsText, sizeof(fpsText), "%.1f", 1.0 / deltaTime);
         renderer.Write(fpsText, {0, 0}, 16, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
 
-        renderer.Write(inputText, {0, 16}, 16, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
+        renderer.Write(inputText, {0, 16}, 16, roboto, {1.0f, 1.0f, 1.0f, 1.0f}, 11);
 
         renderer.Write(std::format("{:.2f}, {:.2f}", mousePos.x, mousePos.y), mousePos, 16, roboto, {1,1,1,1}, 11);
 
