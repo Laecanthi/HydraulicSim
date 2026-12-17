@@ -8,6 +8,7 @@
 #include <string>
 #include <format>
 #include <random>
+#include "../include/globals.h"
 #include "../include/integrators.h"
 #include "../include/data.h"
 #include "../include/events.h"
@@ -24,6 +25,7 @@
 using namespace LGDL;
 
 std::ofstream report;
+std::string inputText = "";
 
 int main()
 {
@@ -36,6 +38,8 @@ int main()
     camera.position = Vec2{1.0f, 0.5f};
     camera.zoom = 0.5f;
 
+    glfwSetCharCallback(window, CharCallback);
+    glfwSetKeyCallback(window, KeyCallback);
     glfwSetScrollCallback(window, CameraScrollCallback);
 
     Font& roboto = renderer.GetFont(ID{0});
@@ -282,6 +286,8 @@ int main()
 
         std::snprintf(fpsText, sizeof(fpsText), "%.1f", 1.0 / deltaTime);
         renderer.Write(fpsText, {0, 0}, 16, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
+
+        renderer.Write(inputText, {0, 16}, 16, roboto, {1.0f, 1.0f, 1.0f, 1.0f});
 
         renderer.Write(std::format("{:.2f}, {:.2f}", mousePos.x, mousePos.y), mousePos, 16, roboto, {1,1,1,1}, 11);
 

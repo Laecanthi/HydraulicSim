@@ -39,6 +39,7 @@ add_executable(HydraulicSim
     src/simulation_rendering.cpp
     src/ui.cpp
     src/main.cpp
+    include/globals.h
 )
 
 # -----------------------------

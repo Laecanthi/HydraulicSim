@@ -1,6 +1,7 @@
 #include "../include/input.h"
 
 #include <algorithm>
+#include "../include/globals.h"
 
 namespace
 {
@@ -8,6 +9,49 @@ namespace
     bool g_isPanning = false;
     double g_lastMouseX = 0.0;
     double g_lastMouseY = 0.0;
+}
+
+std::string codepoint_to_utf8(char32_t cp) {
+    std::string out;
+    if (cp <= 0x7F) {
+        out.push_back(static_cast<char>(cp));
+    } else if (cp <= 0x7FF) {
+        out.push_back(static_cast<char>(0xC0 | ((cp >> 6) & 0x1F)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    } else if (cp <= 0xFFFF) {
+        // Reject UTF-16 surrogates (U+D800 to U+DFFF), which are invalid in UTF-8
+        if (cp >= 0xD800 && cp <= 0xDFFF) return "\xEF\xBF\xBD"; // U+FFFD replacement char
+        out.push_back(static_cast<char>(0xE0 | ((cp >> 12) & 0x0F)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    } else if (cp <= 0x10FFFF) {
+        out.push_back(static_cast<char>(0xF0 | ((cp >> 18) & 0x07)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    } else {
+        return "\xEF\xBF\xBD"; // Out of Unicode range (> U+10FFFF)
+    }
+    return out;
+}
+
+void CharCallback(GLFWwindow*, unsigned int codepoint)
+{
+    inputText += codepoint_to_utf8(static_cast<char32_t>(codepoint));
+}
+
+void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
+{
+    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
+        glfwSetWindowShouldClose(window, GLFW_TRUE);
+    }
+
+    if(key == GLFW_KEY_BACKSPACE && action == GLFW_PRESS)
+    {
+        if (!inputText.empty()) {
+            inputText.pop_back();
+        }
+    }
 }
 
 void CameraScrollCallback(GLFWwindow*, double, double yOffset)
@@ -23,22 +67,6 @@ void UpdateCameraInput(double dt, LGDL::Camera& camera, GLFWwindow* window, cons
         camera.zoom *= zoomFactor;
         camera.zoom = std::clamp(camera.zoom, 0.15f, 24.0f);
         g_scrollDeltaY = 0.0;
-    }
-
-    LGDL::Vec2 keyboardPan = {0.0f, 0.0f};
-    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
-        keyboardPan.y += 1.0f;
-    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS)
-        keyboardPan.y -= 1.0f;
-    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
-        keyboardPan.x += 1.0f;
-    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS)
-        keyboardPan.x -= 1.0f;
-
-    if (keyboardPan.x != 0.0f || keyboardPan.y != 0.0f)
-    {
-        const float speed = 0.75f / std::max(camera.zoom, 0.05f);
-        camera.position += keyboardPan * speed * dt;
     }
 
     double mouseX = 0.0;
