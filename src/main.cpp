@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <format>
 #include <random>
 #include "../include/globals.h"
@@ -21,6 +22,7 @@
 #include "../include/simulation_setup.h"
 #include "../include/simulation_rendering.h"
 #include "../include/ui.h"
+#include "../external/LTE/LTE.hpp"
 
 using namespace LGDL;
 
@@ -53,6 +55,9 @@ int main()
 
     renderer.AddRenderTarget(ID{1}, ID{5}, ID{1});
     renderer.AddRenderTarget(ID{2}, ID{0}, ID{1}, ID{0});
+
+    std::string_view line1 = "    int x = 42;";
+    LTE::Throw(1, {12, 9}, line1, "x");
 
     // exporting setup
 

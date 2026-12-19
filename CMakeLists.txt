@@ -30,6 +30,8 @@ add_executable(HydraulicSim
     include/simulation_setup.h
     include/simulation_rendering.h
     include/ui.h
+    include/globals.h
+    external/LTE/LTE.hpp
     src/data.cpp
     src/events.cpp
     src/physics.cpp
@@ -39,7 +41,6 @@ add_executable(HydraulicSim
     src/simulation_rendering.cpp
     src/ui.cpp
     src/main.cpp
-    include/globals.h
 )
 
 # -----------------------------
@@ -47,6 +48,7 @@ add_executable(HydraulicSim
 # -----------------------------
 target_link_libraries(HydraulicSim PRIVATE
     LGDL
+    stdc++exp
 )
 
 # -----------------------------
