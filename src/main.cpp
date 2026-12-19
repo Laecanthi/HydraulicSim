@@ -57,7 +57,7 @@ int main()
     renderer.AddRenderTarget(ID{2}, ID{0}, ID{1}, ID{0});
 
     std::string_view line1 = "    int x = 42;";
-    LTE::Throw(1, {12, 9}, line1, "x");
+    LTE::Throw(LTE::Code::UnusedVariable, {.line = 12, .column = 8, .text = line1}, "x");
 
     // exporting setup
 

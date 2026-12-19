@@ -48,8 +48,15 @@ add_executable(HydraulicSim
 # -----------------------------
 target_link_libraries(HydraulicSim PRIVATE
     LGDL
+)
+
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+
+target_link_libraries(HydraulicSim PRIVATE
     stdc++exp
 )
+
+endif()
 
 # -----------------------------
 # Copy assets
