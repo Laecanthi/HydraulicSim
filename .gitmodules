@@ -1,3 +1,6 @@
 [submodule "external/LGDL"]
 	path = external/LGDL
 	url = https://github.com/Laecanthi/LGDL.git
+[submodule "external/LTE"]
+	path = external/LTE
+	url = https://github.com/Laecanthi/LTE.git

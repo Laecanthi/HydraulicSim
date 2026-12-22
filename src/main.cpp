@@ -59,11 +59,7 @@ int main()
     std::string_view line1 = "    int x = 42;";
     LTE::Throw(LTE::Code::UnusedVariable, {.line = 12, .column = 8, .text = line1}, "x");
 
-    LTE::HandleCommand("Literally Anything");
-
-    LTE::location.line = 23;
-
-    LTE::HandleCommand("Literally Anything 2");
+    LTE::HandleCommand("Literally Anything", "Hiii!");
 
     // exporting setup
 
